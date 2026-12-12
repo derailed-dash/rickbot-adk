@@ -38,6 +38,8 @@ def client():
         patch("src.main.Runner", return_value=mock_runner),
         patch("src.main.session_service", new=mock_session_service),
         patch("src.main.artifact_service"),
+        patch("src.main.get_required_role", return_value="standard"),
+        patch("src.main.get_user_role", return_value="standard"),
     ):
         # Mock Auth User
         from rickbot_agent.auth_models import AuthUser
@@ -63,11 +65,12 @@ def client():
         # Disable rate limiting for these tests to prevent interference
         app.state.limiter.enabled = False
 
-        with TestClient(app) as c:
-            yield c, mock_runner
-
-        # Re-enable for other tests
-        app.state.limiter.enabled = True
+        try:
+            with TestClient(app) as c:
+                yield c, mock_runner
+        finally:
+            app.dependency_overrides.pop(verify_token, None)
+            app.state.limiter.enabled = True
 
 
 def test_read_root(client):

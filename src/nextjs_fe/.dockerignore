@@ -16,6 +16,10 @@ build
 # Misc
 .DS_Store
 *.pem
+.env
+.env.local
+.env.*
+!.env.local.example
 
 # Debug
 npm-debug.log*

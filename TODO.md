@@ -71,6 +71,16 @@
 - [x] Restrict access to certain personalities based on user identity
 - [x] Remove IAP from staging
 - [x] Enable PITR for Firestore
+- [x] Perform a full repo code review.
+- [x] Fix Critical backend, Docker & Cloud Build code review findings (rate-limit key, RBAC fail-closed, upload/artifact hardening, `.dockerignore`, Cloud Build PR checks, `start-unified.sh`, Streamlit retirement).
+- [x] Migrate GitHub Actions workflows to Dazbo's `gemini-review-action` (using `install-gemini-code-review-action` skill).
+- [x] Check if guidance in README.md or GEMINI.md is outdated or redundant. (Consider my broader harness configuration.)
+- [x] Perform Python/ADK/GenAI/Gemini 4 Hydrogen & Interactions API upgrade (per `/home/darren/localdev/dazbo-portfolio/docs/MIGRATION-GEMINI-4-INTERACTIONS.md`).
+- [ ] Upgrade Next.js frontend packages, Node base image (`src/nextjs_fe/Dockerfile`), and fix frontend SSE/BFF token proxy findings (`C5`, `H1–H3`, `M1–M3`).
+- [ ] Look at options for fully removing `.env.enc` secrets.
+- [ ] Recommend hygiene fixes and other enhancements based on current best practices and recent advancements.
+- [ ] Make use of my dazbo portfolio firebase, as a possible replacement for the slow file search tool (and research options)
+- [ ] Review and implement persistent / TTL-bounded session storage (replace unbounded `InMemorySessionService`).
 - [ ] Add housekeeping for old user data in Firestore (non supporters)
 - [ ] Add upgrade / payment flow
 - [ ] Add voice / live.

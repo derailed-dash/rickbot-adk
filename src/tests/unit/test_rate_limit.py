@@ -45,3 +45,23 @@ def test_get_rate_limit_key_unauthenticated():
 
     key = get_rate_limit_key(request)
     assert key == "10.0.0.1"
+
+
+def test_get_rate_limit_key_from_asgi_scope_user():
+    """AuthMiddleware sets scope['user'], not request.state.user; rate limiter must read it."""
+    from starlette.requests import Request
+
+    from rickbot_agent.auth_models import AuthUser
+    from rickbot_utils.rate_limit import get_rate_limit_key
+
+    scope = {
+        "type": "http",
+        "method": "POST",
+        "path": "/chat_stream",
+        "headers": [],
+        "client": ("127.0.0.1", 12345),
+        "user": AuthUser(id="user-42", email="u@example.com", name="User", provider="google"),
+    }
+    request = Request(scope)
+    key = get_rate_limit_key(request)
+    assert key == "google:user-42"

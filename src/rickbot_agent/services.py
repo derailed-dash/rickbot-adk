@@ -65,6 +65,7 @@ def get_user_role(user_id: str, provider: str) -> str:
             logger.debug(f"No Firestore document found for user_id '{user_id}' ({provider})")
     except Exception as e:
         logger.error(f"Error retrieving role for user_id '{user_id}': {e}")
+        raise
 
     return "standard"
 
@@ -72,7 +73,8 @@ def get_user_role(user_id: str, provider: str) -> str:
 def get_required_role(persona_id: str) -> str:
     """
     Retrieve the required role for a given persona from Firestore.
-    Defaults to 'standard' if the persona is not found.
+    Defaults to 'standard' if the persona document does not exist.
+    Fails closed (propagates exceptions) on Firestore errors so RBAC is never bypassed.
     """
     try:
         db = _get_firestore_client()
@@ -84,6 +86,7 @@ def get_required_role(persona_id: str) -> str:
             return required_role
     except Exception as e:
         logger.error(f"Error retrieving required role for persona '{persona_id}': {e}")
+        raise
 
     return "standard"
 

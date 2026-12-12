@@ -6,23 +6,16 @@ authors = [
     {name = "Dazbo (Darren Lester)", email = "derailed.dash@gmail.com"},
 ]
 dependencies = [
-    "google-adk",
-    "google-cloud-logging",
-    "google-cloud-aiplatform[adk,evaluation,agent_engines]",
+    "google-adk>=2.15.1,<3.0.0",
+    "google-genai>=2.34.0,<3.0.0",
     "google-cloud-secret-manager",
-    "opentelemetry-exporter-gcp-trace",
-    "python-dotenv",
+    "google-cloud-firestore>=2.23.0",
     # Web framework
     "fastapi[standard]",
     "uvicorn",
     "pyyaml",
-    # Frontend
-    "psycopg2-binary",
-    "Authlib",
     "limits",
     "slowapi>=0.1.9",
-    "google-genai",
-    "google-cloud-firestore>=2.23.0",
 ]
 
 requires-python = ">=3.13"
@@ -41,7 +34,9 @@ dev = [
 jupyter = [
     "jupyter",
     "ipython",
-    "tqdm"
+    "tqdm",
+    "python-dotenv",
+    "google-cloud-aiplatform[adk,evaluation,agent_engines]",
 ]
 lint = [
     "ruff",
@@ -52,14 +47,6 @@ lint = [
 ]
 load-test = [
     "locust",
-]
-
-streamlit = [
-    "streamlit",
-    "langchain",
-    "langchain-core",
-    "streamlit-feedback",
-    "langchain-google-vertexai",
 ]
 
 [tool.ruff]
@@ -118,7 +105,7 @@ build-backend = "hatchling.build"
 
 
 [tool.pytest.ini_options]
-pythonpath = "."
+pythonpath = [".", "src"]
 asyncio_default_fixture_loop_scope = "function"
 testpaths = ["src/tests"] # This helps pytest to find tests, making collection faster
 filterwarnings = [
@@ -127,4 +114,4 @@ filterwarnings = [
 ]
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/rickbot_agent", "src/rickbot_utils", "src/streamlit_fe"]
+packages = ["src/rickbot_agent", "src/rickbot_utils"]

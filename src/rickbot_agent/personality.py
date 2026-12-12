@@ -35,6 +35,7 @@ class Personality:
     welcome: str
     prompt_question: str
     temperature: float
+    model: str | None = None
     file_search_store_name: str | None = None
     file_search_description: str | None = None
     avatar: str = field(init=False)

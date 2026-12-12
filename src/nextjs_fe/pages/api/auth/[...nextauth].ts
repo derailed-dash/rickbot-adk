@@ -14,8 +14,11 @@ const providers: any[] = [
     }),
 ];
 
-// Conditionally add Mock Provider
-if (process.env.NODE_ENV === "development" || process.env.NEXT_PUBLIC_ALLOW_MOCK_AUTH === "true") {
+// Conditionally add Mock Provider (server-only ALLOW_MOCK_AUTH runtime var; never NEXT_PUBLIC_*)
+const allowMockAuth =
+  process.env.NODE_ENV === "development" || process.env.ALLOW_MOCK_AUTH === "true";
+
+if (allowMockAuth) {
   providers.push(
     CredentialsProvider({
       id: "mock",
@@ -23,12 +26,14 @@ if (process.env.NODE_ENV === "development" || process.env.NEXT_PUBLIC_ALLOW_MOCK
       credentials: {
         username: { label: "Username", type: "text", placeholder: "mockuser" },
       },
-      async authorize(credentials, req) {
-           const mockEmail = process.env.MOCK_AUTH_USER || "mock@example.com";
-           const mockId = credentials?.username || "mock-123";
+      async authorize(credentials) {
+           const sanitize = (v: string) => v.replaceAll(":", "_");
+           const mockEmail = sanitize(process.env.MOCK_AUTH_USER || "mock@example.com");
+           const rawName = sanitize(credentials?.username || "Mock User");
+           const mockId = sanitize(credentials?.username || "mock-123");
            return {
              id: mockId.startsWith("mock-") ? mockId : `mock-${mockId}`,
-             name: credentials?.username || "Mock User",
+             name: rawName,
              email: mockEmail,
              image: "/avatars/dazbo.png"
            }

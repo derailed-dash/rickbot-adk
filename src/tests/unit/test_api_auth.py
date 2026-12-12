@@ -43,6 +43,9 @@ def client():
         patch("src.main.Runner", return_value=mock_runner),
         patch("src.main.session_service", new=mock_session_service),
         patch("src.main.get_artifact_service"),
+        patch("src.main.get_required_role", return_value="standard"),
+        patch("src.main.get_user_role", return_value="standard"),
+        patch("rickbot_agent.services.sync_user_metadata"),
     ):
         from src.main import app
 

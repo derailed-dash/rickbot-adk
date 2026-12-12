@@ -15,8 +15,11 @@ def client():
     mock_user = AuthUser(id="test_id", email="test@example.com", name="Test User", provider="mock")
     app.dependency_overrides[verify_token] = lambda: mock_user
 
-    with TestClient(app) as c:
-        yield c
+    try:
+        with patch("rickbot_agent.services.sync_user_metadata"), TestClient(app) as c:
+            yield c
+    finally:
+        app.dependency_overrides.pop(verify_token, None)
 
 
 # Mock data behaving like Personality objects

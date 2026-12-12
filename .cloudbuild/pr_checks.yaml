@@ -1,25 +1,34 @@
 steps:
-  # Install uv package manager and sync dependencies
-  - name: "python:3.11-slim"
+  # Install uv and sync dev + lint dependencies
+  - name: "python:3.13-slim"
     id: install-dependencies
     entrypoint: /bin/bash
     args:
       - "-c"
       - |
-        pip install uv==0.6.12 --user && uv sync --locked --extra streamlit
-    env:
-      - 'PATH=/usr/local/bin:/usr/bin:~/.local/bin'
+        pip install --no-cache-dir uv && uv sync --locked --dev --extra lint
+
+  # Run static checks (codespell, ruff, mypy)
+  - name: "python:3.13-slim"
+    id: lint
+    entrypoint: /bin/bash
+    args:
+      - "-c"
+      - |
+        pip install --no-cache-dir uv
+        uv run --no-sync codespell -s
+        uv run --no-sync ruff check . --diff
+        uv run --no-sync mypy .
 
   # Run unit tests using pytest
-  - name: "python:3.11-slim"
+  - name: "python:3.13-slim"
     id: unit-tests
     entrypoint: /bin/bash
     args:
       - "-c"
       - |
-        uv run pytest src/tests/unit
-    env:
-      - 'PATH=/usr/local/bin:/usr/bin:~/.local/bin'
+        pip install --no-cache-dir uv
+        PYTHONPATH=src GOOGLE_CLOUD_PROJECT=rickbot-adk-dev uv run --no-sync pytest src/tests/unit
 
 logsBucket: gs://${PROJECT_ID}-logs-data/build-logs
 options:
