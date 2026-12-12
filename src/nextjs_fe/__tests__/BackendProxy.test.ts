@@ -1,5 +1,6 @@
 jest.mock('next-auth/jwt', () => ({
     getToken: jest.fn(),
+    encode: jest.fn(async () => 're-encoded-session-jwt'),
 }));
 jest.mock('../pages/api/auth/[...nextauth]', () => ({
     refreshGoogleToken: jest.fn(),
@@ -94,11 +95,15 @@ describe('BFF Backend Proxy (/api/backend/[...path])', () => {
 
         (global.fetch as jest.Mock).mockResolvedValueOnce({
             status: 200,
-            headers: new Headers({ 'content-type': 'application/json' }),
+            headers: new Headers({
+                'content-type': 'application/json',
+                'content-encoding': 'gzip',
+                'content-length': '42',
+            }),
             body: { getReader: () => ({ read, cancel }) },
         });
 
-        const { req, res, chunks } = createMocks();
+        const { req, res, headers, chunks } = createMocks();
         await handler(req, res);
 
         expect(global.fetch).toHaveBeenCalledWith(
@@ -111,6 +116,8 @@ describe('BFF Backend Proxy (/api/backend/[...path])', () => {
             })
         );
         expect(res.status).toHaveBeenCalledWith(200);
+        expect(headers['content-encoding']).toBeUndefined();
+        expect(headers['content-length']).toBeUndefined();
         expect(Buffer.concat(chunks).toString()).toBe('[{"name":"Rick"}]');
         expect(cancel).toHaveBeenCalled();
     });
@@ -134,10 +141,12 @@ describe('BFF Backend Proxy (/api/backend/[...path])', () => {
             body: null,
         });
 
-        const { req, res } = createMocks();
+        process.env.NEXTAUTH_SECRET = 'test-secret';
+        const { req, res, headers } = createMocks();
         await handler(req, res);
 
         expect(refreshGoogleToken).toHaveBeenCalled();
+        expect(headers['set-cookie']).toContain('next-auth.session-token=re-encoded-session-jwt');
         expect(global.fetch).toHaveBeenCalledWith(
             'http://127.0.0.1:8000/personas',
             expect.objectContaining({

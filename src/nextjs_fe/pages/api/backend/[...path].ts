@@ -1,5 +1,5 @@
 import type { NextApiRequest, NextApiResponse } from "next";
-import { getToken } from "next-auth/jwt";
+import { encode, getToken } from "next-auth/jwt";
 import { Readable } from "node:stream";
 import { refreshGoogleToken } from "../auth/[...nextauth]";
 
@@ -33,7 +33,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   }
 
   // getToken() only decodes the cookie and does not invoke NextAuth's jwt callback;
-  // refresh expired/expiring Google ID tokens directly before forwarding upstream.
+  // refresh expired/expiring Google ID tokens directly and persist the updated cookie.
   if (
     token.provider === "google" &&
     typeof token.expiresAt === "number" &&
@@ -43,6 +43,16 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     if (token.error === "RefreshTokenError") {
       res.status(401).json({ detail: "Session expired; please sign in again" });
       return;
+    }
+    const secret = process.env.NEXTAUTH_SECRET;
+    if (secret) {
+      const encoded = await encode({ token, secret });
+      const isSecure =
+        Boolean(req.cookies?.["__Secure-next-auth.session-token"]) ||
+        req.headers["x-forwarded-proto"] === "https";
+      const cookieName = isSecure ? "__Secure-next-auth.session-token" : "next-auth.session-token";
+      const cookieFlags = `Path=/; HttpOnly; SameSite=Lax${isSecure ? "; Secure" : ""}`;
+      res.setHeader("Set-Cookie", `${cookieName}=${encoded}; ${cookieFlags}`);
     }
   }
 
@@ -83,9 +93,15 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     } as RequestInit);
 
     res.status(upstream.status);
+    const hasContentEncoding = upstream.headers.has("content-encoding");
     upstream.headers.forEach((value, key) => {
       const lower = key.toLowerCase();
-      if (lower === "transfer-encoding" || lower === "connection" || lower === "content-encoding") {
+      if (
+        lower === "transfer-encoding" ||
+        lower === "connection" ||
+        lower === "content-encoding" ||
+        (hasContentEncoding && lower === "content-length")
+      ) {
         return;
       }
       res.setHeader(key, value);

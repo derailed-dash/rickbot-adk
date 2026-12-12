@@ -1,7 +1,3 @@
-const backendInternalUrl = (
-  process.env.BACKEND_INTERNAL_URL || 'http://127.0.0.1:8000'
-).replace(/\/+$/, '');
-
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
@@ -24,18 +20,6 @@ const nextConfig = {
       {
         source: '/:path*',
         headers: securityHeaders,
-      },
-    ];
-  },
-  async rewrites() {
-    return [
-      {
-        source: '/api/:path((?!auth/|backend/).*)',
-        destination: `${backendInternalUrl}/:path`,
-      },
-      {
-        source: '/api',
-        destination: `${backendInternalUrl}/`,
       },
     ];
   },

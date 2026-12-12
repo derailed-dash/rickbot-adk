@@ -133,6 +133,8 @@ export default function Chat() {
     const [uploadError, setUploadError] = useState<string | null>(null);
     const messagesEndRef = useRef<null | HTMLDivElement>(null);
     const portalTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const streamControllerRef = useRef<AbortController | null>(null);
+    const streamAbortReasonRef = useRef<'timeout' | 'clear' | 'unmount' | null>(null);
     const [streamingText, setStreamingText] = useState('');
     const [showPortal, setShowPortal] = useState(false);
     const [backendReady, setBackendReady] = useState(false);
@@ -162,6 +164,11 @@ export default function Chat() {
         return () => {
             if (portalTimerRef.current) {
                 clearTimeout(portalTimerRef.current);
+            }
+            if (streamControllerRef.current) {
+                streamAbortReasonRef.current = 'unmount';
+                streamControllerRef.current.abort();
+                streamControllerRef.current = null;
             }
         };
     }, []);
@@ -247,7 +254,12 @@ export default function Chat() {
         );
 
         const controller = new AbortController();
-        const timeoutId = setTimeout(() => controller.abort(), STREAM_TIMEOUT_MS);
+        streamControllerRef.current = controller;
+        streamAbortReasonRef.current = null;
+        const timeoutId = setTimeout(() => {
+            streamAbortReasonRef.current = 'timeout';
+            controller.abort();
+        }, STREAM_TIMEOUT_MS);
 
         try {
             const formData = new FormData();
@@ -416,9 +428,17 @@ export default function Chat() {
                 processEventBlock(buffer);
             }
 
-            const finalText =
-                accumulatedText ||
-                (streamError ? `Sorry, an error occurred: ${streamError}` : 'Sorry, I received an empty response.');
+            const finalText = accumulatedText
+                ? streamError
+                    ? `${accumulatedText}\n\n_Stream interrupted: ${streamError}_`
+                    : accumulatedText
+                : streamError
+                    ? `Sorry, an error occurred: ${streamError}`
+                    : 'Sorry, I received an empty response.';
+
+            if (controller.signal.aborted) {
+                return;
+            }
 
             setMessages((prev) => [
                 ...prev,
@@ -431,8 +451,12 @@ export default function Chat() {
             ]);
             setStreamingText('');
         } catch (error: unknown) {
+            const abortReason = streamAbortReasonRef.current;
+            if (abortReason === 'clear' || abortReason === 'unmount') {
+                return;
+            }
             console.error('Error sending message:', error);
-            const isTimeout = error instanceof Error && error.name === 'AbortError';
+            const isTimeout = abortReason === 'timeout' || (error instanceof Error && error.name === 'AbortError');
             setMessages((prev) => [
                 ...prev,
                 {
@@ -446,6 +470,9 @@ export default function Chat() {
             ]);
         } finally {
             clearTimeout(timeoutId);
+            if (streamControllerRef.current === controller) {
+                streamControllerRef.current = null;
+            }
             setLoading(false);
             setBotAction(null);
             setActiveTool(null);
@@ -453,10 +480,17 @@ export default function Chat() {
     };
 
     const handleClearChat = () => {
+        if (streamControllerRef.current) {
+            streamAbortReasonRef.current = 'clear';
+            streamControllerRef.current.abort();
+            streamControllerRef.current = null;
+        }
         setMessages([]);
         setSessionId(null);
         setStreamingText('');
         setBotAction(null);
+        setActiveTool(null);
+        setLoading(false);
         setUploadError(null);
     };
 
