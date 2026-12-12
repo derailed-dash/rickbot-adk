@@ -450,3 +450,113 @@ def test_get_adk_event_error_ignores_bool_and_whitespace():
 
     ev_msg_only = MagicMock(error_code=None, error_message="Upstream failure")
     assert _get_adk_event_error(ev_msg_only) == (None, "Upstream failure")
+
+
+def test_chat_stream_logs_info_tool_and_completion_timings(client):
+    c, mock_runner = client
+
+    async def mock_run_async(*args, **kwargs):
+        # Partial tool call (should not duplicate INFO tool log)
+        ev_partial_fc = MagicMock()
+        ev_partial_fc.actions = None
+        ev_partial_fc.partial = True
+        ev_partial_fc.error_code = None
+        ev_partial_fc.error_message = None
+        fc_partial = MagicMock()
+        fc_partial.name = "search_dazbo_portfolio"
+        fc_partial.args = None
+        ev_partial_fc.get_function_calls.return_value = [fc_partial]
+        ev_partial_fc.get_function_responses.return_value = []
+        ev_partial_fc.content = None
+        yield ev_partial_fc
+
+        # Final tool call
+        ev_fc = MagicMock()
+        ev_fc.actions = None
+        ev_fc.partial = False
+        ev_fc.error_code = None
+        ev_fc.error_message = None
+        fc = MagicMock()
+        fc.name = "search_dazbo_portfolio"
+        fc.args = {"query": "secret-user-query"}
+        ev_fc.get_function_calls.return_value = [fc]
+        ev_fc.get_function_responses.return_value = []
+        ev_fc.content = None
+        yield ev_fc
+
+        # Tool response
+        ev_fr = MagicMock()
+        ev_fr.actions = None
+        ev_fr.partial = False
+        ev_fr.error_code = None
+        ev_fr.error_message = None
+        fr = MagicMock()
+        fr.name = "search_dazbo_portfolio"
+        ev_fr.get_function_calls.return_value = []
+        ev_fr.get_function_responses.return_value = [fr]
+        ev_fr.content = None
+        yield ev_fr
+
+        # Final text chunk
+        ev_text = MagicMock()
+        ev_text.actions = None
+        ev_text.partial = True
+        ev_text.error_code = None
+        ev_text.error_message = None
+        ev_text.get_function_calls.return_value = []
+        ev_text.get_function_responses.return_value = []
+        ev_text.content.parts = [MockPart(text="Done!")]
+        yield ev_text
+
+    mock_runner.run_async = mock_run_async
+
+    with patch("src.main.logger") as mock_logger:
+        response = c.post("/chat_stream", data={"prompt": "secret-user-query", "personality": "Dazbo"})
+
+    assert response.status_code == 200
+    info_messages = [
+        call.args[0] % call.args[1:] if len(call.args) > 1 else str(call.args[0])
+        for call in mock_logger.info.call_args_list
+    ]
+    tool_call_logs = [m for m in info_messages if "Chat stream tool call:" in m]
+    tool_resp_logs = [m for m in info_messages if "Chat stream tool response:" in m]
+    done_logs = [m for m in info_messages if "Chat stream completed:" in m]
+
+    assert len(tool_call_logs) == 1
+    assert "tool=search_dazbo_portfolio" in tool_call_logs[0]
+    assert "secret-user-query" not in tool_call_logs[0]
+    assert len(tool_resp_logs) == 1
+    assert "tool=search_dazbo_portfolio" in tool_resp_logs[0]
+    assert len(done_logs) == 1
+    assert "persona=Dazbo" in done_logs[0]
+    assert "ttft=" in done_logs[0]
+    assert "total=" in done_logs[0]
+    assert "tools=search_dazbo_portfolio" in done_logs[0]
+
+
+def test_chat_stream_timeout_logs_persona_ttft_and_tools(client):
+    c, mock_runner = client
+
+    class _TimeoutStream:
+        def __aiter__(self):
+            return self
+
+        async def __anext__(self):
+            raise TimeoutError("upstream stalled")
+
+    mock_runner.run_async = lambda *args, **kwargs: _TimeoutStream()
+
+    with patch("src.main.logger") as mock_logger:
+        response = c.post("/chat_stream", data={"prompt": "Hello", "personality": "Dazbo"})
+
+    assert response.status_code == 200
+    assert "Response timed out" in response.text
+    error_messages = [
+        call.args[0] % call.args[1:] if len(call.args) > 1 else str(call.args[0])
+        for call in mock_logger.error.call_args_list
+    ]
+    timeout_logs = [m for m in error_messages if "Chat stream timed out after" in m]
+    assert len(timeout_logs) == 1
+    assert "persona=Dazbo" in timeout_logs[0]
+    assert "ttft=n/a" in timeout_logs[0]
+    assert "tools=none" in timeout_logs[0]
