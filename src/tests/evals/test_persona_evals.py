@@ -54,7 +54,7 @@ def _judge_criterion(client: genai.Client, prompt: str, response: str, criterion
             input=eval_prompt,
             store=False,
             response_format=_JUDGE_RESPONSE_FORMAT,
-            generation_config={"thinking_level": "low", "max_output_tokens": 256},
+            generation_config={"thinking_level": "low", "max_output_tokens": 1024},
         ),
     )
     raw_text = str(getattr(interaction, "output_text", "") or "{}")

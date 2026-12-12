@@ -146,6 +146,7 @@ BACKEND_INTERNAL_URL=http://127.0.0.1:8000
 ALLOW_MOCK_AUTH=true
 MOCK_AUTH_USER=mock@example.com
 EOF
+        chmod 600 .env src/nextjs_fe/.env.local
     )
     echo -e "${GREEN}✅ Hydrated .env and src/nextjs_fe/.env.local (mode 0600, git-ignored).${RESET}"
 }
