@@ -4,11 +4,10 @@ This document details the containerization strategy for the Rickbot application,
 
 ## Overview
 
-The application is composed of three main services when running locally or in production:
+The application is composed of two main services when running locally or in production:
 
 1.  **Frontend (React/Next.js)**: The modern user interface.
 2.  **Backend (FastAPI)**: The central agent API and backend agentic system.
-3.  **Streamlit UI (Legacy)**: The original prototype interface (optional).
 
 We use **Docker** for containerization and **Docker Compose** for local orchestration.
 
@@ -20,18 +19,18 @@ We utilize optimized Dockerfiles for each service to ensure minimal image sizes 
 
 This Dockerfile builds the Python FastAPI backend.
 
-*   **Base Image**: `python:3.12-slim` for a small footprint.
+*   **Base Image**: `python:3.13-slim` for a small footprint.
 *   **Multi-Stage Build**:
     *   **Builder Stage**: Installs dependencies using `uv` (an extremely fast Python package manager) into a virtual environment.
     *   **Final Stage**: Copies the virtual environment and only the necessary source code (`src/main.py`, `src/rickbot_agent/`, `src/rickbot_utils/`) from the builder.
-*   **Whitelist Approach**: We explicitly copy only the required backend code, excluding the frontend source directories (`src/nextjs_fe`, `src/streamlit_fe`) to keep the image clean.
+*   **Whitelist Approach**: We explicitly copy only the required backend code, excluding the frontend source directory (`src/nextjs_fe`) to keep the image clean.
 *   **Security**: Runs as a non-root user `app-user`.
 
 ### 2. Frontend (`src/nextjs_fe/Dockerfile`)
 
 This Dockerfile builds the Next.js frontend application.
 
-*   **Base Image**: `node:18-alpine`.
+*   **Base Image**: `node:22-alpine`.
 *   **Multi-Stage Build**:
     *   **Deps**: Installs dependencies (`npm ci`).
     *   **Builder**: Builds the Next.js application (`npm run build`). It accepts `NEXT_PUBLIC_API_URL` as a build argument to bake in the API endpoint.
@@ -75,57 +74,17 @@ The unified container avoids the need for Nginx or complex networking:
 
 *   **Backend**: Runs on `http://127.0.0.1:8000` (localhost only)
 *   **Frontend**: Runs on `http://0.0.0.0:8080` (exposed externally)
-*   **Proxying**: Next.js's `rewrites` feature (in `next.config.js`) proxies API requests (`/chat`, `/personas`) to the backend:
-    ```javascript
-    async rewrites() {
-      return [
-        {
-          source: '/api/:path((?!auth/).*)',
-          destination: 'http://127.0.0.1:8000/:path',
-        },
-        {
-          source: '/api',
-          destination: 'http://127.0.0.1:8000/',
-        }
-      ];
-    }
-    ```
+*   **Proxying**: The Next.js BFF route handler (`src/nextjs_fe/pages/api/backend/[...path].ts`) proxies authenticated API requests (`/api/backend/*`) to `BACKEND_INTERNAL_URL` (`http://127.0.0.1:8000`), attaching the server-side bearer token from the NextAuth JWT without exposing OAuth tokens to the browser.
 
 This eliminates the need for an Nginx sidecar while maintaining clean separation of concerns.
 
-#### Dependency Optimization
+#### Dependency Optimisation
 
-A key challenge in creating the unified container was managing Python dependencies. The initial build included **all** project dependencies, including heavy packages like:
+To keep production images lean, `pyproject.toml` separates core runtime dependencies from optional development/notebook extras (`jupyter`, `lint`) and dev dependencies:
 
-*   `streamlit` (~50MB)
-*   `langchain` and related packages (~100-150MB)
-*   `pandas` (transitive dependency of streamlit)
-
-These were only needed for the legacy Streamlit UI, not the core backend or unified container.
-
-**Solution**: We refactored `pyproject.toml` to use **optional dependency groups**:
-
-```toml
-[project.dependencies]
-# Core dependencies only (FastAPI, ADK, etc.)
-
-[project.optional-dependencies]
-streamlit = [
-    "streamlit",
-    "langchain",
-    "langchain-core",
-    "streamlit-feedback",
-    "langchain-google-vertexai",
-]
-```
-
-With this structure:
-
-*   `Dockerfile.unified` and `Dockerfile.api` use `uv sync --no-dev` (excludes optional deps)
-*   `Dockerfile.streamlit` uses `uv sync --extra streamlit` (includes them)
-*   Local development uses `make install` which runs `uv sync --extra streamlit` for full feature access
-
-**Result**: The unified container size was reduced by around 200MB.
+*   `Dockerfile.unified` and `Dockerfile.api` use `uv sync --locked --no-dev` (excluding optional extras and dev packages)
+*   Local development uses `make install` (`uv sync --dev --extra jupyter`)
+*   The legacy Streamlit prototype and `Dockerfile.streamlit` have been retired, keeping the unified image free of heavy unused UI libraries.
 
 #### Process Management
 
@@ -140,7 +99,7 @@ Running Next.js in the foreground ensures the container stays alive and logs are
 #### Security
 
 *   Runs as non-root user `app-user`
-*   Minimal base image (`python:3.12-slim`)
+*   Minimal base image (`python:3.13-slim-bookworm`)
 *   Whitelisted file copying (no accidental inclusion of secrets or dev files)
 *   Production-only dependencies (`--no-dev`)
 
@@ -273,7 +232,7 @@ Our solutions align with industry standard workarounds for these specific proxy 
 
 ### Dependency Management
 
-1.  **Optional Dependencies Are Essential**: For projects with multiple deployment targets (unified, backend-only, Streamlit), using `[project.optional-dependencies]` prevents bloat in production images.
+1.  **Optional Dependencies Are Essential**: Separating core runtime packages from optional extras (`jupyter`, `lint`) and dev groups prevents bloat in production images.
 2.  **CI/CD Must Match**: When moving dependencies to optional groups, update CI/CD pipelines (e.g., `.cloudbuild/pr_checks.yaml`) to install the necessary extras for testing.
 3.  **Local Dev vs Production**: Use `make install` to install all extras locally for full feature access, while production builds remain lean.
 

@@ -37,7 +37,9 @@ def _get_cached_user(token: str) -> AuthUser | None:
         return user
 
 
-def _set_cached_user(token: str, user: AuthUser) -> None:
+def _set_cached_user(token: str, user: AuthUser, ttl_seconds: float = _TOKEN_CACHE_TTL_SECONDS) -> None:
+    if ttl_seconds <= 0:
+        return
     key = _cache_key(token)
     now = time.monotonic()
     with _token_cache_lock:
@@ -46,8 +48,8 @@ def _set_cached_user(token: str, user: AuthUser) -> None:
             for k in expired:
                 _token_cache.pop(k, None)
             if len(_token_cache) >= _TOKEN_CACHE_MAX_SIZE:
-                _token_cache.clear()
-        _token_cache[key] = (user, now + _TOKEN_CACHE_TTL_SECONDS)
+                _token_cache.pop(next(iter(_token_cache)), None)
+        _token_cache[key] = (user, now + ttl_seconds)
 
 
 def verify_credentials(token: str) -> AuthUser | None:
@@ -81,6 +83,7 @@ def verify_credentials(token: str) -> AuthUser | None:
         return cached
 
     user: AuthUser | None = None
+    cache_ttl = _TOKEN_CACHE_TTL_SECONDS
 
     # 2. Try Google ID Token Verification
     try:
@@ -92,6 +95,9 @@ def verify_credentials(token: str) -> AuthUser | None:
             if not idinfo.get("email_verified", False):
                 logger.warning("Rejected Google ID token with unverified email.")
                 return None
+            exp = idinfo.get("exp")
+            if exp is not None:
+                cache_ttl = min(_TOKEN_CACHE_TTL_SECONDS, max(0.0, float(exp) - time.time()))
             user = AuthUser(
                 id=idinfo["sub"],
                 email=idinfo["email"],
@@ -133,7 +139,7 @@ def verify_credentials(token: str) -> AuthUser | None:
             logger.error(f"Error verifying GitHub token: {e}")
 
     if user is not None:
-        _set_cached_user(token, user)
+        _set_cached_user(token, user, ttl_seconds=cache_ttl)
 
     return user
 

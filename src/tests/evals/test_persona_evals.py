@@ -7,6 +7,7 @@ Run explicitly via:
 
 from __future__ import annotations
 
+import asyncio
 import json
 import os
 from pathlib import Path
@@ -80,16 +81,17 @@ async def test_persona_eval_case(case: dict[str, Any]) -> None:
 
     final_text = ""
     called_tools: set[str] = set()
-    async for event in runner.run_async(user_id="eval_user", session_id=session_id, new_message=user_msg):
-        for fc in event.get_function_calls() or []:
-            if fc.name:
-                called_tools.add(fc.name)
-        if event.is_final_response() and event.content and event.content.parts:
-            for part in event.content.parts:
-                if getattr(part, "thought", False) is True:
-                    continue
-                if part.text:
-                    final_text += part.text
+    async with asyncio.timeout(90.0):
+        async for event in runner.run_async(user_id="eval_user", session_id=session_id, new_message=user_msg):
+            for fc in event.get_function_calls() or []:
+                if fc.name:
+                    called_tools.add(fc.name)
+            if event.is_final_response() and event.content and event.content.parts:
+                for part in event.content.parts:
+                    if getattr(part, "thought", False) is True:
+                        continue
+                    if part.text:
+                        final_text += part.text
 
     assert final_text.strip(), f"Empty response for eval case {case['id']}"
 

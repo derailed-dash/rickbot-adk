@@ -94,8 +94,11 @@ check:
 	npm --prefix src/nextjs_fe test -- --watchAll=false
 
 # Tier 1.5 semantic rubric check (Gemini Decisions API)
+RUBRIC_SCRIPT ?= $(HOME)/.gemini/config/skills/tiered-rubric-loop/scripts/eval_rubric.py
+
 rubric:
-	uv run ~/.gemini/config/skills/tiered-rubric-loop/scripts/eval_rubric.py --spec docs/RUBRIC.md --json
+	@test -f "$(RUBRIC_SCRIPT)" || (echo "Error: Rubric script not found at $(RUBRIC_SCRIPT). Override with RUBRIC_SCRIPT=/path/to/eval_rubric.py" && exit 1)
+	uv run "$(RUBRIC_SCRIPT)" --spec docs/RUBRIC.md --json
 
 # Live agent evaluations (requires GEMINI_API_KEY)
 eval:

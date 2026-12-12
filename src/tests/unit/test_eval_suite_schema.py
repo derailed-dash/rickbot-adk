@@ -15,6 +15,7 @@ def test_eval_cases_yaml_schema_and_personalities_are_valid():
     assert len(cases) >= 3
 
     valid_personalities = set(get_personalities().keys())
+    valid_tools = {"SearchAgent", "RagAgent"}
     seen_ids: set[str] = set()
     for case in cases:
         assert case["id"] not in seen_ids, f"Duplicate eval id: {case['id']}"
@@ -22,3 +23,7 @@ def test_eval_cases_yaml_schema_and_personalities_are_valid():
         assert case["personality"] in valid_personalities
         assert isinstance(case["prompt"], str) and case["prompt"].strip()
         assert isinstance(case["criteria"], list) and len(case["criteria"]) >= 1
+        expected_tools = case.get("expected_tools", [])
+        assert isinstance(expected_tools, list)
+        for tool_name in expected_tools:
+            assert tool_name in valid_tools, f"Unknown expected_tool '{tool_name}' in {case['id']}"

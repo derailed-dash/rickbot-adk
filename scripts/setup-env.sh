@@ -88,6 +88,8 @@ _hydrate_local_env_files() {
 
     local google_client_id="147304899500-vcr92142ugd0d4a972ug0ekstvsiq4ad.apps.googleusercontent.com"
     local github_client_id="Ov23liUAcX13ozSa0T0N"
+    local escaped_gemini_api_key
+    printf -v escaped_gemini_api_key '%q' "$gemini_api_key"
 
     (
         umask 077
@@ -117,7 +119,7 @@ export GOOGLE_CLOUD_LOCATION="global"
 export MODEL="gemini-4-hydrogen"
 
 # Auth & Secrets (hydrated from GCP Secret Manager)
-export GEMINI_API_KEY="${gemini_api_key}"
+export GEMINI_API_KEY=${escaped_gemini_api_key}
 export GOOGLE_CLIENT_ID="${google_client_id}"
 export GITHUB_CLIENT_ID="${github_client_id}"
 export ALLOW_MOCK_AUTH="true"

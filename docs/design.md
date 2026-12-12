@@ -137,12 +137,12 @@ To ensure smooth "Typewriter" effects and prevent timeouts (the "Silence" and "H
 *   **GCS Artifacts**: Lifecycle Management policies must be configured on the bucket (e.g., delete objects > 30 days old) to avoid indefinite storage costs, as ADK does not enforce retention internally.
 *   **Firestore PITR**: Point-in-Time Recovery (PITR) is enabled for the Firestore database, providing a 7-day retention window for data recovery.
 
-### 4. Access Control (RBAC)
+### 5. Access Control (RBAC)
 *   **Metadata Sync**: When a user signs in, the system automatically synchronises their details (ID, provider, email, name) to a Firestore document with a readable ID format: `{name}:{provider}:{id}`.
 *   **Enforcement**: A FastAPI dependency (`check_persona_access`) validates the user's role against the required tier stored in the `persona_tiers` collection.
 *   **Upgrade Path**: Denied requests return a structured `UPGRADE_REQUIRED` error, allowing the UI to trigger the appropriate subscription flow.
 
-### 5. Data Schema (Firestore)
+### 6. Data Schema (Firestore)
 Firestore is utilised as a schemaless document store. The following collections and document structures define the application state:
 
 #### Collection: `users`

@@ -113,3 +113,46 @@ def test_verify_credentials_prefers_verified_github_email():
         assert user is not None
         assert user.provider == "github"
         assert user.email == "real@example.com"
+
+
+def test_verify_credentials_does_not_cache_google_token_past_exp():
+    import time
+    from unittest.mock import patch
+
+    from rickbot_agent import auth as auth_module
+
+    auth_module._token_cache.clear()
+    with (
+        patch.dict("os.environ", {"GOOGLE_CLIENT_ID": "client-123"}),
+        patch(
+            "rickbot_agent.auth.id_token.verify_oauth2_token",
+            return_value={
+                "sub": "g-exp",
+                "email": "exp@example.com",
+                "name": "Expiring",
+                "email_verified": True,
+                "exp": time.time() - 1.0,
+            },
+        ) as mock_verify,
+    ):
+        u1 = verify_credentials("google-expiring-token")
+        u2 = verify_credentials("google-expiring-token")
+
+        assert u1 is not None and u2 is not None
+        assert mock_verify.call_count == 2
+
+
+def test_token_cache_evicts_oldest_entry_instead_of_clearing():
+    from rickbot_agent import auth as auth_module
+
+    auth_module._token_cache.clear()
+    user = AuthUser(id="1", email="u@example.com", name="User", provider="google")
+    for idx in range(auth_module._TOKEN_CACHE_MAX_SIZE):
+        auth_module._set_cached_user(f"tok-{idx}", user)
+
+    auth_module._set_cached_user("tok-overflow", user)
+
+    assert len(auth_module._token_cache) == auth_module._TOKEN_CACHE_MAX_SIZE
+    assert auth_module._get_cached_user("tok-0") is None
+    assert auth_module._get_cached_user("tok-1") == user
+    assert auth_module._get_cached_user("tok-overflow") == user
