@@ -490,23 +490,25 @@ async def chat_stream(
                     if hasattr(event, "finish_reason") and event.finish_reason:
                         logger.debug(f"Event finish reason: {event.finish_reason}")
 
-                    # Check for tool calls (reset partial state for the next model turn)
+                    reset_partial_after_event = False
+
+                    # Check for tool calls
                     if function_calls := event.get_function_calls():
-                        yielded_partial = False
+                        reset_partial_after_event = True
                         for fc in function_calls:
                             logger.debug(f"Tool Call: {fc.name} Args: {fc.args}")
                             yield f"data: {json.dumps({'tool_call': {'name': fc.name, 'args': fc.args}})}\n\n"
 
                     # Check for tool responses
                     if function_responses := event.get_function_responses():
-                        yielded_partial = False
+                        reset_partial_after_event = True
                         for fr in function_responses:
                             logger.debug(f"Tool Response: {fr.name}")
                             yield f"data: {json.dumps({'tool_response': {'name': fr.name}})}\n\n"
 
                     # Check for agent transfers
                     if event.actions and event.actions.transfer_to_agent:
-                        yielded_partial = False
+                        reset_partial_after_event = True
                         logger.debug(f"Agent Transfer: {event.actions.transfer_to_agent}")
                         yield f"data: {json.dumps({'agent_transfer': event.actions.transfer_to_agent})}\n\n"
 
@@ -527,6 +529,9 @@ async def chat_stream(
                                 logger.debug("Received part with no text data.")
                     else:
                         logger.debug("Event contained no content parts.")
+
+                    if reset_partial_after_event:
+                        yielded_partial = False
 
             finally:
                 heartbeat_task.cancel()

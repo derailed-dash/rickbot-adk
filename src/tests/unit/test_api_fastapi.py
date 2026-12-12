@@ -265,3 +265,51 @@ def test_chat_stream_enables_sse_and_deduplicates_partial_chunks(client):
     chunks = [e["chunk"] for e in events if "chunk" in e]
     assert chunks == ["Hello ", "world!"]
     assert events[-1] == {"done": True}
+
+
+def test_chat_stream_deduplicates_preamble_across_tool_calls(client):
+    import json
+
+    c, mock_runner = client
+
+    async def mock_run_async(*args, **kwargs):
+        def _ev(parts, *, partial: bool, fc=None, fr=None):
+            ev = MagicMock()
+            ev.actions = None
+            ev.partial = partial
+            ev.get_function_calls.return_value = [fc] if fc else []
+            ev.get_function_responses.return_value = [fr] if fr else []
+            ev.content = MagicMock(parts=parts) if parts is not None else None
+            return ev
+
+        # Turn 1: streamed preamble text, then aggregated partial=False with BOTH text and function_call
+        yield _ev([MockPart(text="Checking ")], partial=True)
+        yield _ev([MockPart(text="portfolio...")], partial=True)
+        fc = MagicMock()
+        fc.name = "search_dazbo_portfolio"
+        fc.args = {"query": "gemini"}
+        yield _ev([MockPart(text="Checking portfolio...")], partial=False, fc=fc)
+
+        # Tool response
+        fr = MagicMock()
+        fr.name = "search_dazbo_portfolio"
+        yield _ev(None, partial=False, fr=fr)
+
+        # Turn 2: streamed answer + aggregated final event
+        yield _ev([MockPart(text="Found ")], partial=True)
+        yield _ev([MockPart(text="3 blogs.")], partial=True)
+        yield _ev([MockPart(text="Found 3 blogs.")], partial=False)
+
+    mock_runner.run_async = mock_run_async
+
+    response = c.post("/chat_stream", data={"prompt": "Gemini blogs?", "personality": "Dazbo"})
+    assert response.status_code == 200
+
+    events = [
+        json.loads(line[6:])
+        for line in response.content.decode("utf-8").strip().split("\n\n")
+        if line.startswith("data: ")
+    ]
+    chunks = [e["chunk"] for e in events if "chunk" in e]
+    assert chunks == ["Checking ", "portfolio...", "Found ", "3 blogs."]
+    assert events[-1] == {"done": True}
