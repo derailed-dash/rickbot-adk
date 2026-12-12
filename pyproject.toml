@@ -108,6 +108,9 @@ build-backend = "hatchling.build"
 pythonpath = [".", "src"]
 asyncio_default_fixture_loop_scope = "function"
 testpaths = ["src/tests"] # This helps pytest to find tests, making collection faster
+markers = [
+    "eval: live agent evaluation tests scored via Gemini Decisions API",
+]
 filterwarnings = [
     "ignore::DeprecationWarning:google.adk.*",
     "ignore::DeprecationWarning:google.genai.*",

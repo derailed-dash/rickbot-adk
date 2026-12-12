@@ -9,8 +9,8 @@ def seed_firestore(project_id):
     db = firestore.Client(project=project_id)
 
     # 1. Seed persona_tiers
-    # Standard: Rick, Yoda, Donald, Jack
-    # Supporter: Yasmin, Dazbo
+    # Standard: Rick, Yoda, Donald, Jack, Yasmin
+    # Supporter: Dazbo
     persona_tiers = {
         "rick": "standard",
         "yoda": "standard",
@@ -37,11 +37,11 @@ def seed_firestore(project_id):
             "email": "dazbo@example.com"
         },
         {
-            "id": "837482910475839201847",
-            "provider": "google",
-            "name": "Darren Lester",
+            "id": "test-supporter-user",
+            "provider": "mock",
+            "name": "SupporterUser",
             "role": "supporter",
-            "email": "dazbo@google.com"
+            "email": "supporter@example.com"
         },
         {
             "id": "test-standard-user",

@@ -1,13 +1,9 @@
-provider "google" {
-  region                = var.region
-  user_project_override = true
-}
-
 resource "google_storage_bucket" "bucket_load_test_results" {
   name                        = "${var.cicd_runner_project_id}-load-test"
   location                    = var.region
   project                     = var.cicd_runner_project_id
   uniform_bucket_level_access = true
+  public_access_prevention    = "enforced"
   force_destroy               = true
 
   lifecycle_rule {
@@ -28,6 +24,7 @@ resource "google_storage_bucket" "logs_data_bucket" {
   location                    = var.region
   project                     = each.value
   uniform_bucket_level_access = true
+  public_access_prevention    = "enforced"
   force_destroy               = true
 
   lifecycle_rule {
@@ -41,6 +38,3 @@ resource "google_storage_bucket" "logs_data_bucket" {
 
   depends_on = [resource.google_project_service.cicd_services, resource.google_project_service.deploy_project_services]
 }
-
-
-

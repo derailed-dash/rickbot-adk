@@ -2,7 +2,7 @@
 
 ## Session Environment Check
 
-Google Cloud configuration is managed via `git-crypt`-encrypted `.env.enc` and [`scripts/setup-env.sh`](scripts/setup-env.sh).
+Local secrets are hydrated from **GCP Secret Manager** into git-ignored `.env` and `src/nextjs_fe/.env.local` via [`scripts/setup-env.sh`](scripts/setup-env.sh) (pass `--refresh-secrets` to re-fetch).
 
 Before running live GCP commands, integration tests, or Terraform:
 1. Check `printenv GOOGLE_CLOUD_PROJECT`.

@@ -182,8 +182,8 @@ async def check_persona_access(
         raise HTTPException(status_code=400, detail=f"Unknown personality: {personality}")
 
     try:
-        required_role = get_required_role(personality)
-        user_role = get_user_role(user.id, user.provider) if user else "standard"
+        required_role = await asyncio.to_thread(get_required_role, personality)
+        user_role = await asyncio.to_thread(get_user_role, user.id, user.provider) if user else "standard"
     except Exception as e:
         logger.error(f"RBAC lookup failed for persona '{personality}': {e}")
         raise HTTPException(status_code=503, detail="Authorization service temporarily unavailable") from e
@@ -203,11 +203,12 @@ async def check_persona_access(
 
 
 @app.get("/personas")
-def get_personas(request: Request, user: AuthUser = Depends(verify_token)) -> list[Persona]:
+async def get_personas(request: Request, user: AuthUser = Depends(verify_token)) -> list[Persona]:
     """Returns a list of available chatbot personalities."""
-    # Sync user metadata on persona list load (usually happens right after login)
+    # Sync user metadata on persona list load (offloaded so Firestore does not block event loop)
     from rickbot_agent.services import sync_user_metadata
-    sync_user_metadata(user.id, user.provider, user.email, user.name)
+
+    await asyncio.to_thread(sync_user_metadata, user.id, user.provider, user.email, user.name)
 
     personalities = get_personalities()
     return [
@@ -301,10 +302,10 @@ async def chat(
     files: list[UploadFile] = File(default=[]),
 ) -> ChatResponse:
     """Chat endpoint to interact with the Rickbot agent."""
-    user_id = user.email  # Use email as user_id for ADK sessions
+    user_id = f"{user.provider}:{user.id}"  # Stable provider-scoped ID for ADK sessions & artifacts
     logger.debug(
         f"Received chat request - "
-        f"Personality: {personality}, User: {user.email}, Session ID: {session_id if session_id else 'None'}"
+        f"Personality: {personality}, User: {user_id}, Session ID: {session_id if session_id else 'None'}"
     )
 
     current_session_id = session_id if session_id else str(uuid.uuid4())
@@ -391,10 +392,10 @@ async def chat_stream(
 ) -> StreamingResponse:
     """Streaming chat endpoint to interact with the Rickbot agent."""
     logger.debug(f"DEBUG: chat_stream ENTERED. user={user.id}, personality={personality}")
-    user_id = user.email  # Use email as user_id for ADK sessions
+    user_id = f"{user.provider}:{user.id}"  # Stable provider-scoped ID for ADK sessions & artifacts
     logger.debug(
         f"Received chat stream request - "
-        f"Personality: {personality}, User: {user.email}, Session ID: {session_id if session_id else 'None'}"
+        f"Personality: {personality}, User: {user_id}, Session ID: {session_id if session_id else 'None'}"
     )
 
     current_session_id = session_id if session_id else str(uuid.uuid4())
@@ -563,7 +564,7 @@ def read_root(request: Request):
 @app.get("/artifacts/{filename}")
 async def get_artifact(filename: str, request: Request, user: AuthUser = Depends(verify_token)) -> Response:
     """Retrieves a saved artifact for the user."""
-    user_id = user.email
+    user_id = f"{user.provider}:{user.id}"
     safe_filename = _sanitise_filename(filename)
 
     artifact_filename = f"user:{safe_filename}"

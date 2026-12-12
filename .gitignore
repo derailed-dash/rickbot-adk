@@ -210,4 +210,3 @@ gha-creds-*.json
 # Secrets
 .env
 src/nextjs_fe/.env.local
-deployment/terraform/vars/env.tfvars

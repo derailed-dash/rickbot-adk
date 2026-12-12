@@ -80,7 +80,7 @@ resource "google_cloud_run_v2_service" "app_prod" {
   name                = var.project_name
   location            = var.region
   project             = var.prod_project_id
-  deletion_protection = false
+  deletion_protection = true
   ingress             = "INGRESS_TRAFFIC_ALL"
 
   template {

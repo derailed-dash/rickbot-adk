@@ -8,44 +8,7 @@
 
 The solution is architected as a cloud-native application on Google Cloud. It is containerised as a **Unified Container** and deployed onto **Google Cloud Run**.
 
-```mermaid
-graph TD
-    User([User])
-    
-    subgraph "Google Cloud Platform"
-        
-        subgraph "Cloud Run Services"
-            Streamlit["Streamlit UI<br/>(Prototype)"]
-            React["React/Next.js UI<br/>(Primary)"]
-            API["FastAPI Backend"]
-            subgraph ADK["ADK Framework"]
-                Agents["Rickbot Agents"]
-            end
-        end
-        
-        subgraph "Data & State"
-            FileStore[("File Search<br/>Store (RAG)")]
-            Firestore[("Google Firestore<br/>Access Control")]
-            GCS["Cloud Storage<br/>Artifacts/Logs"]
-            SecretMgr["Secret Manager<br/>OAuth Creds / API Keys"]
-        end
-        
-        subgraph "AI Services"
-            Gemini[Gemini Flash]
-        end
-    end
-
-    User --> Streamlit
-    User --> React
-    
-    Streamlit --> ADK
-    React --> API
-    
-    API --> ADK
-    ADK --> Gemini
-    ADK -->|Retrieve Context| FileStore
-    API -->|Check Roles| Firestore
-```
+![Rickbot-ADK Unified Architecture](../media/rickbot-architecture.png)
 
 ---
 
@@ -74,10 +37,10 @@ I evaluated three potential architectures for deploying the Rickbot Backend (Fas
 *   **Decision**: Merge both Python/FastAPI and Node/Next.js runtimes into a single Docker image managed by a lightweight orchestration script (`start-unified.sh`).
 *   **Rationale**: Lowest possible TCO and minimal infrastructure complexity, behaving effectively like a "monolith" for deployment simplicity.
 
-### 4. Hosting Environment: Cloud Run vs Agent Engine
+### 4. Hosting Environment: Cloud Run vs Agent Runtime
 
 *   **Decision**: Use **Google Cloud Run** for the unified container hosting.
-*   **Rationale**: While **Vertex AI Agent Engine** provides a powerful managed runtime for agents, **Cloud Run** offers superior flexibility for hosting the "Unified Container" pattern. It allows us to manage the full-stack lifecycle (FastAPI + multiple UIs) in a single serverless service, which is more cost-effective and easier to troubleshoot for this project's reference implementation.
+*   **Rationale**: While **Agent Runtime** provides a powerful managed runtime for agents, **Cloud Run** offers superior flexibility for hosting the "Unified Container" pattern. It allows us to manage the full-stack lifecycle (FastAPI + Next.js) in a single serverless service, which is more cost-effective and easier to troubleshoot for this project's reference implementation.
 
 ### 5. Frontend Framework: React & Next.js
 
@@ -159,7 +122,7 @@ To ensure smooth "Typewriter" effects and prevent timeouts (the "Silence" and "H
 *   **Proxy Headers**: `X-Accel-Buffering: no` ensures the Node.js proxy does not buffer the stream.
 
 > [!NOTE]
-> For a detailed deep-dive into the "Silence", "Hang", and "Loop" problems encountered during containerisation, see the [Container Architecture Troubleshooting](file:///home/darren/localdev/python/rickbot-adk/docs/containers.md#evolution--troubleshooting-the-unified-container-journey) guide.
+> For a detailed deep-dive into the "Silence", "Hang", and "Loop" problems encountered during containerisation, see the [Container Architecture Troubleshooting](containers.md#evolution--troubleshooting-the-unified-container-journey) guide.
 
 ### 2. Application Warm-up & Resilience
 *   **Race Conditions**: Handled via exponential backoff in the React frontend to wait for the backend ML libraries to initialize (the "Loading" problem).
@@ -167,19 +130,19 @@ To ensure smooth "Typewriter" effects and prevent timeouts (the "Silence" and "H
 
 ### 3. Secrets & Key Management
 *   **Production**: Cloud Run services mount secrets from **Google Secret Manager** directly as environment variables at runtime.
-*   **Local Development**: Secrets are loaded from git-ignored `.env` files (e.g., `src/nextjs_fe/.env.local`).
-*   **API Keys**: The system lazily injects the `GEMINI_API_KEY` only when Vertex AI is disabled (`GOOGLE_GENAI_USE_VERTEXAI=false`).
+*   **Local Development**: `scripts/setup-env.sh` hydrates git-ignored `.env` and `src/nextjs_fe/.env.local` directly from **Google Secret Manager** (`rickbot-adk-dev`).
+*   **API Keys**: The system uses `GEMINI_API_KEY` / `GOOGLE_API_KEY` with the Gemini Developer API (`GOOGLE_GENAI_USE_VERTEXAI=False`, required for Gemini File Search Store RAG).
 
-### 3. Data Management & Recovery
+### 4. Data Management & Recovery
 *   **GCS Artifacts**: Lifecycle Management policies must be configured on the bucket (e.g., delete objects > 30 days old) to avoid indefinite storage costs, as ADK does not enforce retention internally.
 *   **Firestore PITR**: Point-in-Time Recovery (PITR) is enabled for the Firestore database, providing a 7-day retention window for data recovery.
 
-### 4. Access Control (RBAC)
+### 5. Access Control (RBAC)
 *   **Metadata Sync**: When a user signs in, the system automatically synchronises their details (ID, provider, email, name) to a Firestore document with a readable ID format: `{name}:{provider}:{id}`.
 *   **Enforcement**: A FastAPI dependency (`check_persona_access`) validates the user's role against the required tier stored in the `persona_tiers` collection.
 *   **Upgrade Path**: Denied requests return a structured `UPGRADE_REQUIRED` error, allowing the UI to trigger the appropriate subscription flow.
 
-### 5. Data Schema (Firestore)
+### 6. Data Schema (Firestore)
 Firestore is utilised as a schemaless document store. The following collections and document structures define the application state:
 
 #### Collection: `users`

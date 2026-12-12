@@ -83,7 +83,26 @@ lint:
 	uv sync --dev --extra jupyter --extra lint 
 	uv run codespell -s
 	uv run ruff check . --diff
-	uv run mypy .
+	uv run mypy --no-incremental .
+
+# Tier 1 deterministic gate (lint + Python unit tests + Next.js Jest tests)
+check:
+	uv run --no-sync codespell -s
+	uv run --no-sync ruff check . --diff
+	uv run --no-sync mypy --no-incremental .
+	GOOGLE_CLOUD_PROJECT=rickbot-adk-dev uv run --no-sync pytest src/tests/unit
+	npm --prefix src/nextjs_fe test -- --watchAll=false
+
+# Tier 1.5 semantic rubric check (Gemini Decisions API)
+RUBRIC_SCRIPT ?= $(HOME)/.gemini/config/skills/tiered-rubric-loop/scripts/eval_rubric.py
+
+rubric:
+	@test -f "$(RUBRIC_SCRIPT)" || (echo "Error: Rubric script not found at $(RUBRIC_SCRIPT). Override with RUBRIC_SCRIPT=/path/to/eval_rubric.py" && exit 1)
+	uv run "$(RUBRIC_SCRIPT)" --spec docs/RUBRIC.md --json
+
+# Live agent evaluations (requires GEMINI_API_KEY)
+eval:
+	GOOGLE_CLOUD_PROJECT=rickbot-adk-dev uv run --no-sync pytest -m eval src/tests/evals
 
 # Deploy infrastructure using Terraform
 terraform:

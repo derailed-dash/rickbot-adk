@@ -8,7 +8,7 @@ steps:
       - |
         pip install --no-cache-dir uv && uv sync --locked --dev --extra lint
 
-  # Run static checks (codespell, ruff, mypy)
+  # Run Python static checks (codespell, ruff, mypy)
   - name: "python:3.13-slim"
     id: lint
     entrypoint: /bin/bash
@@ -18,9 +18,9 @@ steps:
         pip install --no-cache-dir uv
         uv run --no-sync codespell -s
         uv run --no-sync ruff check . --diff
-        uv run --no-sync mypy .
+        uv run --no-sync mypy --no-incremental .
 
-  # Run unit tests using pytest
+  # Run Python unit tests
   - name: "python:3.13-slim"
     id: unit-tests
     entrypoint: /bin/bash
@@ -29,6 +29,15 @@ steps:
       - |
         pip install --no-cache-dir uv
         PYTHONPATH=src GOOGLE_CLOUD_PROJECT=rickbot-adk-dev uv run --no-sync pytest src/tests/unit
+
+  # Run Next.js Jest tests and production build
+  - name: "node:22-alpine"
+    id: frontend-checks
+    entrypoint: /bin/sh
+    args:
+      - "-c"
+      - |
+        npm --prefix src/nextjs_fe ci && npm --prefix src/nextjs_fe test -- --watchAll=false && npm --prefix src/nextjs_fe run build
 
 logsBucket: gs://${PROJECT_ID}-logs-data/build-logs
 options:

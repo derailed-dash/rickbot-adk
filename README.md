@@ -145,7 +145,7 @@ The `notebooks/` directory contains Jupyter notebooks used for development and m
 The `notebooks/file_search_store.ipynb` notebook is used to manage the **File Search Store** for the Rickbot agent. This store is used for RAG (Retrieval Augmented Generation) to provide specific personas with access to reference documents.
 
 > [!NOTE]
-> The File Search Store is a feature of the **Gemini Developer API**. It is compatible with the `google-genai` SDK (version >= 1.49.0) but does not currently work with Vertex AI. Therefore, this notebook enables specific environment configurations to interact with the Gemini Developer API directly for store management.
+> The File Search Store is a feature of the **Gemini Developer API**. It is compatible with the `google-genai` SDK and uses `GOOGLE_GENAI_USE_VERTEXAI=False` (Gemini Developer API key auth).
 
 ###  Testing
 
