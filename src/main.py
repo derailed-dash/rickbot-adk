@@ -24,6 +24,7 @@ import asyncio
 import json
 import os
 import re
+import time
 import uuid
 from collections.abc import AsyncGenerator
 from datetime import datetime
@@ -494,6 +495,10 @@ async def chat_stream(
     )
 
     async def event_generator() -> AsyncGenerator[str]:
+        stream_start = time.monotonic()
+        first_token_s: float | None = None
+        tool_names: list[str] = []
+
         # Yield the session ID first
         yield f"data: {json.dumps({'session_id': current_session_id})}\n\n"
 
@@ -553,6 +558,8 @@ async def chat_stream(
                             if not yielded_partial and event.content and event.content.parts:
                                 for part in event.content.parts:
                                     if getattr(part, "thought", False) is not True and part.text:
+                                        if first_token_s is None:
+                                            first_token_s = time.monotonic() - stream_start
                                         yielded_partial = True
                                         yield f"data: {json.dumps({'chunk': part.text})}\n\n"
                             if yielded_partial:
@@ -581,10 +588,11 @@ async def chat_stream(
                             if getattr(part, "thought", False) is True:
                                 continue
                             if part.text:
-                                if is_partial:
-                                    yielded_partial = True
-                                    yield f"data: {json.dumps({'chunk': part.text})}\n\n"
-                                elif not yielded_partial:
+                                if is_partial or not yielded_partial:
+                                    if first_token_s is None:
+                                        first_token_s = time.monotonic() - stream_start
+                                    if is_partial:
+                                        yielded_partial = True
                                     yield f"data: {json.dumps({'chunk': part.text})}\n\n"
                             elif not (part.function_call or part.function_response):
                                 logger.debug("Received part with no text data.")
@@ -594,15 +602,34 @@ async def chat_stream(
                     # Check for tool calls (reset partial state for the next model turn)
                     if function_calls := event.get_function_calls():
                         yielded_partial = False
+                        elapsed_s = time.monotonic() - stream_start
                         for fc in function_calls:
                             logger.debug(f"Tool Call: {fc.name} Args: {fc.args}")
+                            if not is_partial:
+                                tool_name = str(fc.name or "unknown")
+                                tool_names.append(tool_name)
+                                logger.info(
+                                    "Chat stream tool call: session=%s persona=%s tool=%s elapsed=%.2fs",
+                                    current_session_id,
+                                    personality,
+                                    tool_name,
+                                    elapsed_s,
+                                )
                             yield f"data: {json.dumps({'tool_call': {'name': fc.name, 'args': fc.args}})}\n\n"
 
                     # Check for tool responses
                     if function_responses := event.get_function_responses():
                         yielded_partial = False
+                        elapsed_s = time.monotonic() - stream_start
                         for fr in function_responses:
                             logger.debug(f"Tool Response: {fr.name}")
+                            logger.info(
+                                "Chat stream tool response: session=%s persona=%s tool=%s elapsed=%.2fs",
+                                current_session_id,
+                                personality,
+                                str(fr.name or "unknown"),
+                                elapsed_s,
+                            )
                             yield f"data: {json.dumps({'tool_response': {'name': fr.name}})}\n\n"
 
                     # Check for agent transfers
@@ -628,7 +655,15 @@ async def chat_stream(
             logger.info(f"Client disconnected or request cancelled for session: {current_session_id}")
             raise
         except TimeoutError:
-            logger.error(f"Chat stream timed out after {CHAT_STREAM_TIMEOUT_SECONDS}s for session: {current_session_id}")
+            ttft_str = f"{first_token_s:.2f}s" if first_token_s is not None else "n/a"
+            logger.error(
+                "Chat stream timed out after %.1fs: session=%s persona=%s ttft=%s tools=%s",
+                CHAT_STREAM_TIMEOUT_SECONDS,
+                current_session_id,
+                personality,
+                ttft_str,
+                ",".join(tool_names) if tool_names else "none",
+            )
             yield f"data: {json.dumps({'error': 'Response timed out. Please try again.'})}\n\n"
             return
         except Exception as e:
@@ -636,6 +671,16 @@ async def chat_stream(
             yield f"data: {json.dumps({'error': 'An internal error occurred'})}\n\n"
             return
 
+        total_s = time.monotonic() - stream_start
+        ttft_str = f"{first_token_s:.2f}s" if first_token_s is not None else "n/a"
+        logger.info(
+            "Chat stream completed: session=%s persona=%s ttft=%s total=%.2fs tools=%s",
+            current_session_id,
+            personality,
+            ttft_str,
+            total_s,
+            ",".join(tool_names) if tool_names else "none",
+        )
         yield f"data: {json.dumps({'done': True})}\n\n"
 
     return StreamingResponse(
