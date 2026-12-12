@@ -292,7 +292,9 @@ async def _process_files(
     return parts
 
 
-_ADK_ERROR_USER_MESSAGE = "The AI model could not complete this request. Please try again."
+_ADK_TRANSIENT_ERROR_MESSAGE = "The AI model encountered a temporary error. Please try again."
+_ADK_POLICY_ERROR_MESSAGE = "This request could not be completed due to content policies. Please rephrase your prompt."
+_POLICY_ERROR_CODES = frozenset({"SAFETY", "PROHIBITED_CONTENT", "BLOCKLIST", "RECITATION", "SPII"})
 
 
 def _get_adk_event_error(event: Any) -> tuple[str | int | None, str | None] | None:
@@ -307,6 +309,16 @@ def _get_adk_event_error(event: Any) -> tuple[str | int | None, str | None] | No
     if has_code or has_message:
         return error_code, error_message
     return None
+
+
+def _classify_adk_error(error_code: str | int | None) -> tuple[int, str, bool]:
+    """Return (http_status, user_message, is_max_tokens) for an ADK error_code."""
+    code_upper = error_code.strip().upper() if isinstance(error_code, str) else ""
+    if code_upper == "MAX_TOKENS":
+        return 503, _ADK_TRANSIENT_ERROR_MESSAGE, True
+    if code_upper in _POLICY_ERROR_CODES:
+        return 422, _ADK_POLICY_ERROR_MESSAGE, False
+    return 503, _ADK_TRANSIENT_ERROR_MESSAGE, False
 
 
 @app.post("/chat", dependencies=[Depends(check_persona_access)])
@@ -371,13 +383,17 @@ async def chat(
             ):
                 if event_error := _get_adk_event_error(event):
                     error_code, error_message = event_error
+                    http_status, user_msg, is_max_tokens = _classify_adk_error(error_code)
+                    if is_max_tokens and final_msg.strip():
+                        logger.warning("ADK unary response truncated at MAX_TOKENS for session %s", current_session_id)
+                        break
                     logger.error(
                         "ADK event error for session %s: code=%s message=%s",
                         current_session_id,
                         error_code,
                         error_message,
                     )
-                    raise HTTPException(status_code=503, detail=_ADK_ERROR_USER_MESSAGE)
+                    raise HTTPException(status_code=http_status, detail=user_msg)
 
                 # Log tool calls and transfers
                 if function_calls := event.get_function_calls():
@@ -513,13 +529,20 @@ async def chat_stream(
 
                     if event_error := _get_adk_event_error(event):
                         error_code, error_message = event_error
+                        _, user_msg, is_max_tokens = _classify_adk_error(error_code)
+                        if is_max_tokens and yielded_partial:
+                            logger.warning(
+                                "ADK stream truncated at MAX_TOKENS after partial output for session %s",
+                                current_session_id,
+                            )
+                            break
                         logger.error(
                             "ADK event error for session %s: code=%s message=%s",
                             current_session_id,
                             error_code,
                             error_message,
                         )
-                        yield f"data: {json.dumps({'error': _ADK_ERROR_USER_MESSAGE})}\n\n"
+                        yield f"data: {json.dumps({'error': user_msg})}\n\n"
                         return
 
                     if hasattr(event, "finish_reason") and event.finish_reason:

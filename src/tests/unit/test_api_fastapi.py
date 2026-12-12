@@ -353,26 +353,78 @@ def test_chat_stream_surfaces_adk_error_event_and_stops_stream(client):
     ]
     errors = [e["error"] for e in events if "error" in e]
     assert len(errors) == 1
-    assert "could not complete this request" in errors[0]
+    assert "temporary error" in errors[0]
     assert not any("chunk" in e for e in events)
     assert not any(e.get("done") for e in events)
 
 
-def test_chat_unary_returns_503_on_adk_error_event(client):
+def test_chat_stream_finishes_cleanly_on_max_tokens_after_partials(client):
+    import json
+
     c, mock_runner = client
 
     async def mock_run_async(*args, **kwargs):
+        ev1 = MagicMock()
+        ev1.actions = None
+        ev1.partial = True
+        ev1.error_code = None
+        ev1.error_message = None
+        ev1.get_function_calls.return_value = []
+        ev1.get_function_responses.return_value = []
+        ev1.content.parts = [MockPart(text="Partial answer")]
+        yield ev1
+
+        ev2 = MagicMock()
+        ev2.actions = None
+        ev2.partial = False
+        ev2.error_code = "MAX_TOKENS"
+        ev2.error_message = "Truncated"
+        ev2.get_function_calls.return_value = []
+        ev2.get_function_responses.return_value = []
+        ev2.content = None
+        yield ev2
+
+    mock_runner.run_async = mock_run_async
+
+    response = c.post("/chat_stream", data={"prompt": "Write a novel", "personality": "Dazbo"})
+    assert response.status_code == 200
+
+    events = [
+        json.loads(line[6:])
+        for line in response.content.decode("utf-8").strip().split("\n\n")
+        if line.startswith("data: ")
+    ]
+    assert [e["chunk"] for e in events if "chunk" in e] == ["Partial answer"]
+    assert not any("error" in e for e in events)
+    assert events[-1] == {"done": True}
+
+
+def test_chat_unary_classifies_policy_and_transient_errors(client):
+    c, mock_runner = client
+
+    async def mock_safety(*args, **kwargs):
         ev = MagicMock()
         ev.error_code = "SAFETY"
         ev.error_message = None
         ev.content = None
         yield ev
 
-    mock_runner.run_async = mock_run_async
+    mock_runner.run_async = mock_safety
+    resp_policy = c.post("/chat", data={"prompt": "Hello", "personality": "Rick"})
+    assert resp_policy.status_code == 422
+    assert "content policies" in resp_policy.json()["detail"]
 
-    response = c.post("/chat", data={"prompt": "Hello", "personality": "Rick"})
-    assert response.status_code == 503
-    assert "could not complete this request" in response.json()["detail"]
+    async def mock_transient(*args, **kwargs):
+        ev = MagicMock()
+        ev.error_code = 503
+        ev.error_message = "Unavailable"
+        ev.content = None
+        yield ev
+
+    mock_runner.run_async = mock_transient
+    resp_transient = c.post("/chat", data={"prompt": "Hello", "personality": "Rick"})
+    assert resp_transient.status_code == 503
+    assert "temporary error" in resp_transient.json()["detail"]
 
 
 def test_get_adk_event_error_ignores_bool_and_whitespace():
