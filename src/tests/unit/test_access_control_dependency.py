@@ -53,3 +53,30 @@ async def test_check_persona_access_does_not_sync_metadata():
 
         await check_persona_access(personality="Rick", user=mock_user)
         mock_sync.assert_not_called()
+
+
+@pytest.mark.asyncio
+async def test_check_persona_access_rejects_unknown_personality():
+    """Unknown personalities must be rejected with 400 instead of bypassing RBAC and falling back to Rick."""
+    from fastapi import HTTPException
+
+    mock_user = AuthUser(id="user123", email="user@example.com", name="Test User", provider="mock")
+
+    with pytest.raises(HTTPException) as excinfo:
+        await check_persona_access(personality="NonExistentPersona", user=mock_user)
+
+    assert excinfo.value.status_code == 400
+
+
+@pytest.mark.asyncio
+async def test_check_persona_access_fails_closed_with_503_on_firestore_error():
+    """Firestore errors during RBAC lookup must fail closed with HTTP 503."""
+    from fastapi import HTTPException
+
+    mock_user = AuthUser(id="user123", email="user@example.com", name="Test User", provider="mock")
+
+    with patch("main.get_required_role", side_effect=RuntimeError("Firestore down")):
+        with pytest.raises(HTTPException) as excinfo:
+            await check_persona_access(personality="Rick", user=mock_user)
+
+    assert excinfo.value.status_code == 503

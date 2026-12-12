@@ -61,3 +61,11 @@ def test_get_required_role_not_found(mock_db):
     # Should default to 'standard'
     role = get_required_role("unknown-persona")
     assert role == "standard"
+
+
+def test_get_required_role_fails_closed_on_firestore_error(mock_db):
+    """Firestore errors must propagate instead of silently downgrading required role to 'standard'."""
+    mock_db.collection.return_value.document.return_value.get.side_effect = RuntimeError("Firestore unavailable")
+
+    with pytest.raises(RuntimeError, match="Firestore unavailable"):
+        get_required_role("dazbo")

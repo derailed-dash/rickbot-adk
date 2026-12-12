@@ -22,6 +22,7 @@ Notes:
 
 import asyncio
 import json
+import os
 import uuid
 from collections.abc import AsyncGenerator
 from datetime import datetime
@@ -51,10 +52,31 @@ from rickbot_utils.rate_limit import limiter
 
 APP_NAME = getenv("APP_NAME", "rickbot_api")
 
-# SSE (Server-Sent Events) padding constant
-# This forces network buffers to flush immediately, ensuring the UI receives
-# "Thinking..." indicators without delay. 4KB is a common buffer size threshold.
-SSE_FLUSH_PADDING_BYTES = 4096
+# Constants for upload hardening & streaming timeouts
+CHAT_STREAM_TIMEOUT_SECONDS = 90.0
+MAX_UPLOAD_FILES = 10
+MAX_UPLOAD_FILE_BYTES = 10 * 1024 * 1024  # 10 MiB per file
+MAX_TOTAL_UPLOAD_BYTES = 20 * 1024 * 1024  # 20 MiB total per request
+UPLOAD_READ_CHUNK_BYTES = 64 * 1024
+ALLOWED_UPLOAD_MIME_TYPES = frozenset(
+    {
+        "image/png",
+        "image/jpeg",
+        "image/webp",
+        "image/gif",
+        "application/pdf",
+        "text/plain",
+        "text/markdown",
+        "text/csv",
+        "application/json",
+        "audio/mpeg",
+        "audio/wav",
+        "audio/ogg",
+        "audio/mp4",
+        "video/mp4",
+        "video/webm",
+    }
+)
 
 
 def rate_limit_exceeded_handler(request: Request, exc: RateLimitExceeded) -> JSONResponse:
@@ -115,7 +137,7 @@ app.add_exception_handler(PersonaAccessDeniedException, persona_access_denied_ha
 app.add_middleware(SlowAPIMiddleware)
 # Note on Middleware Order:
 # FastAPI/Starlette middlewares are executed LIFO (Last Added = First Executed).
-# AuthMiddleware must execute FIRST to set request.state.user.
+# AuthMiddleware must execute FIRST to set scope["user"].
 # Order of adding (LIFO):
 # 1. AuthMiddleware
 # Execution Order:
@@ -125,7 +147,7 @@ app.add_middleware(AuthMiddleware)
 # Add CORS middleware
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=getenv("CORS_ALLOWED_ORIGINS", "http://localhost:3000").split(","),
+    allow_origins=[o.strip() for o in getenv("CORS_ALLOWED_ORIGINS", "http://localhost:3000").split(",") if o.strip()],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -137,7 +159,16 @@ async def check_persona_access(
     user: AuthUser = Depends(verify_token),
 ) -> None:
     """Dependency to check if the user has access to the requested persona."""
-    required_role = get_required_role(personality)
+    personalities = get_personalities()
+    if personality not in personalities:
+        raise HTTPException(status_code=400, detail=f"Unknown personality: {personality}")
+
+    try:
+        required_role = get_required_role(personality)
+    except Exception as e:
+        logger.error(f"RBAC lookup failed for persona '{personality}': {e}")
+        raise HTTPException(status_code=503, detail="Authorization service temporarily unavailable") from e
+
     user_role = "standard"
     if user:
         user_role = get_user_role(user.id, user.provider)
@@ -188,31 +219,58 @@ async def _process_files(
     session_id: str,
     artifact_service,
 ) -> list[Part]:
-    """Helper function to process uploaded files."""
-    parts = []
-    if files:
-        for f in files:
-            if not f.filename:
-                continue
-            logger.debug(f"Processing uploaded file: {f.filename} ({f.content_type})")
-            file_content = await f.read()
+    """Helper function to validate, bound, and process uploaded files."""
+    parts: list[Part] = []
+    if not files:
+        return parts
 
-            # Save as Artifact (User-scoped)
-            # Note: if user uploads a file with the same name, it will be overwritten.
-            artifact_filename = f"user:{f.filename}"
-            mime_type = f.content_type or "application/octet-stream"
-            artifact_part = Part.from_bytes(data=file_content, mime_type=mime_type)
-            await artifact_service.save_artifact(
-                app_name=APP_NAME,
-                user_id=user_id,
-                session_id=session_id,
-                filename=artifact_filename,
-                artifact=artifact_part,
-            )
+    if len(files) > MAX_UPLOAD_FILES:
+        raise HTTPException(status_code=400, detail=f"Too many files (maximum {MAX_UPLOAD_FILES}).")
 
-            # Create a Part object for the agent to process
-            parts.append(artifact_part)
-    # No warning needed for empty list, only if files is explicitly None (which shouldn't happen with default=[])
+    total_bytes = 0
+    for f in files:
+        if not f.filename:
+            continue
+
+        safe_filename = os.path.basename(f.filename).strip()
+        if not safe_filename or safe_filename in {".", ".."}:
+            raise HTTPException(status_code=400, detail="Invalid filename.")
+
+        mime_type = (f.content_type or "application/octet-stream").split(";")[0].strip().lower()
+        if mime_type not in ALLOWED_UPLOAD_MIME_TYPES:
+            raise HTTPException(status_code=400, detail=f"Unsupported file type: {mime_type}")
+
+        logger.debug(f"Processing uploaded file: {safe_filename} ({mime_type})")
+        chunks: list[bytes] = []
+        file_bytes = 0
+        while True:
+            chunk = await f.read(UPLOAD_READ_CHUNK_BYTES)
+            if not chunk:
+                break
+            file_bytes += len(chunk)
+            total_bytes += len(chunk)
+            if file_bytes > MAX_UPLOAD_FILE_BYTES or total_bytes > MAX_TOTAL_UPLOAD_BYTES:
+                raise HTTPException(
+                    status_code=413,
+                    detail="Uploaded file exceeds maximum allowed size.",
+                )
+            chunks.append(chunk)
+
+        file_content = b"".join(chunks)
+
+        # Save as Artifact (User-scoped)
+        artifact_filename = f"user:{safe_filename}"
+        artifact_part = Part.from_bytes(data=file_content, mime_type=mime_type)
+        await artifact_service.save_artifact(
+            app_name=APP_NAME,
+            user_id=user_id,
+            session_id=session_id,
+            filename=artifact_filename,
+            artifact=artifact_part,
+        )
+
+        # Create a Part object for the agent to process
+        parts.append(artifact_part)
 
     return parts
 
@@ -270,24 +328,27 @@ async def chat(
     logger.debug(f"Running agent for session: {current_session_id}")
     final_msg = ""
     response_attachments: list[Part] = []
-    async for event in runner.run_async(
-        user_id=user_id,
-        session_id=current_session_id,
-        new_message=new_message,
-    ):
-        # Log tool calls and transfers
-        if function_calls := event.get_function_calls():
-            for fc in function_calls:
-                logger.debug(f"Session {current_session_id} calling tool: {fc.name}")
-        if event.actions and event.actions.transfer_to_agent:
-            logger.debug(f"Session {current_session_id} transferring to agent: {event.actions.transfer_to_agent}")
+    async with asyncio.timeout(CHAT_STREAM_TIMEOUT_SECONDS):
+        async for event in runner.run_async(
+            user_id=user_id,
+            session_id=current_session_id,
+            new_message=new_message,
+        ):
+            # Log tool calls and transfers
+            if function_calls := event.get_function_calls():
+                for fc in function_calls:
+                    logger.debug(f"Session {current_session_id} calling tool: {fc.name}")
+            if event.actions and event.actions.transfer_to_agent:
+                logger.debug(f"Session {current_session_id} transferring to agent: {event.actions.transfer_to_agent}")
 
-        if event.is_final_response() and event.content and event.content.parts:
-            for part in event.content.parts:
-                if part.text:
-                    final_msg += part.text
-                elif part.inline_data:  # Check for other types of parts (e.g., images)
-                    response_attachments.append(part)
+            if event.is_final_response() and event.content and event.content.parts:
+                for part in event.content.parts:
+                    if getattr(part, "thought", False):
+                        continue
+                    if part.text:
+                        final_msg += part.text
+                    elif part.inline_data:  # Check for other types of parts (e.g., images)
+                        response_attachments.append(part)
 
     logger.debug(f"Agent for session {current_session_id} finished.")
     logger.debug(f"Final message snippet: {final_msg[:100]}...")
@@ -349,7 +410,7 @@ async def chat_stream(
         artifact_service=artifact_service,
     )
 
-    async def event_generator() -> AsyncGenerator[str, None]:
+    async def event_generator() -> AsyncGenerator[str]:
         # Yield the session ID first
         yield f"data: {json.dumps({'session_id': current_session_id})}\n\n"
 
@@ -359,13 +420,17 @@ async def chat_stream(
 
             async def push_events():
                 try:
-                    async for event in runner.run_async(
-                        user_id=user_id,
-                        session_id=current_session_id,
-                        new_message=new_message,
-                    ):
-                        await queue.put(event)
+                    async with asyncio.timeout(CHAT_STREAM_TIMEOUT_SECONDS):
+                        async for event in runner.run_async(
+                            user_id=user_id,
+                            session_id=current_session_id,
+                            new_message=new_message,
+                        ):
+                            await queue.put(event)
                     await queue.put(None)  # Signal completion
+                except TimeoutError as e:
+                    logger.error(f"Timed out after {CHAT_STREAM_TIMEOUT_SECONDS}s in runner.run_async")
+                    await queue.put(e)
                 except Exception as e:
                     logger.error(f"Error in runner.run_async: {e}", exc_info=True)
                     await queue.put(e)
@@ -418,9 +483,11 @@ async def chat_stream(
                         logger.debug(f"Agent Transfer: {event.actions.transfer_to_agent}")
                         yield f"data: {json.dumps({'agent_transfer': event.actions.transfer_to_agent})}\n\n"
 
-                    # For model responses, we want to stream the chunks
+                    # For model responses, we want to stream the chunks (filtering thought blocks)
                     if event.content and event.content.parts:
                         for part in event.content.parts:
+                            if getattr(part, "thought", False):
+                                continue
                             if part.text:
                                 yield f"data: {json.dumps({'chunk': part.text})}\n\n"
                             elif not (part.function_call or part.function_response):
@@ -444,9 +511,14 @@ async def chat_stream(
         except asyncio.CancelledError:
             logger.info(f"Client disconnected or request cancelled for session: {current_session_id}")
             raise
+        except TimeoutError:
+            logger.error(f"Chat stream timed out after {CHAT_STREAM_TIMEOUT_SECONDS}s for session: {current_session_id}")
+            yield f"data: {json.dumps({'error': 'Response timed out. Please try again.'})}\n\n"
+            return
         except Exception as e:
             logger.error(f"Error in event generator: {e}", exc_info=True)
             yield f"data: {json.dumps({'error': 'An internal error occurred'})}\n\n"
+            return
 
         yield f"data: {json.dumps({'done': True})}\n\n"
 
@@ -473,7 +545,11 @@ def read_root(request: Request):
 async def get_artifact(filename: str, request: Request, user: AuthUser = Depends(verify_token)) -> Response:
     """Retrieves a saved artifact for the user."""
     user_id = user.email
-    artifact_filename = f"user:{filename}"
+    safe_filename = os.path.basename(filename).strip()
+    if not safe_filename or safe_filename in {".", ".."}:
+        raise HTTPException(status_code=400, detail="Invalid artifact filename")
+
+    artifact_filename = f"user:{safe_filename}"
 
     logger.debug(f"Retrieving artifact: {artifact_filename} for user: {user_id}")
 
@@ -488,4 +564,11 @@ async def get_artifact(filename: str, request: Request, user: AuthUser = Depends
         logger.warning(f"Artifact not found: {artifact_filename}")
         raise HTTPException(status_code=404, detail="Artifact not found")
 
-    return Response(content=artifact.inline_data.data, media_type=artifact.inline_data.mime_type)
+    return Response(
+        content=artifact.inline_data.data,
+        media_type=artifact.inline_data.mime_type,
+        headers={
+            "Content-Disposition": f'attachment; filename="{safe_filename}"',
+            "X-Content-Type-Options": "nosniff",
+        },
+    )
