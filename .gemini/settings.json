@@ -1,6 +1,0 @@
-{
-  "context": {
-    "includeDirectories": ["../../gcp/adk-docs"],
-    "loadFromIncludeDirectories": false
-  }
-}
