@@ -482,8 +482,22 @@ async def chat_stream(
                         continue
 
                     event = item
-                    timestamp = datetime.now().isoformat()
-                    logger.debug(f"[{timestamp}] Received ADK event: {type(event).__name__}")
+                    logger.debug(f"Received ADK event: {type(event).__name__}")
+
+                    error_code = getattr(event, "error_code", None)
+                    error_message = getattr(event, "error_message", None)
+                    has_error = (isinstance(error_code, (str, int)) and bool(error_code)) or (
+                        isinstance(error_message, str) and bool(error_message)
+                    )
+                    if has_error:
+                        logger.error(
+                            "ADK event error for session %s: code=%s message=%s",
+                            current_session_id,
+                            error_code,
+                            error_message,
+                        )
+                        yield f"data: {json.dumps({'error': 'The AI model returned a temporary error. Please try again.'})}\n\n"
+                        return
 
                     if hasattr(event, "finish_reason") and event.finish_reason:
                         logger.debug(f"Event finish reason: {event.finish_reason}")

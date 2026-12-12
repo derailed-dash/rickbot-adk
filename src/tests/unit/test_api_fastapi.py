@@ -313,3 +313,35 @@ def test_chat_stream_deduplicates_preamble_across_tool_calls(client):
     chunks = [e["chunk"] for e in events if "chunk" in e]
     assert chunks == ["Checking ", "portfolio...", "Found ", "3 blogs."]
     assert events[-1] == {"done": True}
+
+
+def test_chat_stream_surfaces_adk_error_event(client):
+    import json
+
+    c, mock_runner = client
+
+    async def mock_run_async(*args, **kwargs):
+        ev = MagicMock()
+        ev.actions = None
+        ev.partial = False
+        ev.error_code = "503"
+        ev.error_message = "Service temporarily unavailable"
+        ev.get_function_calls.return_value = []
+        ev.get_function_responses.return_value = []
+        ev.content = None
+        yield ev
+
+    mock_runner.run_async = mock_run_async
+
+    response = c.post("/chat_stream", data={"prompt": "Yo", "personality": "Dazbo"})
+    assert response.status_code == 200
+
+    events = [
+        json.loads(line[6:])
+        for line in response.content.decode("utf-8").strip().split("\n\n")
+        if line.startswith("data: ")
+    ]
+    errors = [e["error"] for e in events if "error" in e]
+    assert len(errors) == 1
+    assert "temporary error" in errors[0]
+    assert not any(e.get("done") for e in events)

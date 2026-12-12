@@ -25,8 +25,17 @@ _store_cache: dict[str, str] = {}
 
 
 def _build_gemini_model(model_name: str | None = None) -> Gemini:
-    """Return an ADK Gemini model configured for the Gemini Interactions API."""
-    return Gemini(model=model_name or config.model, use_interactions_api=True)
+    """Return an ADK Gemini model configured for the Gemini Interactions API with retries."""
+    return Gemini(
+        model=model_name or config.model,
+        use_interactions_api=True,
+        retry_options=types.HttpRetryOptions(
+            attempts=4,
+            initial_delay=1.0,
+            max_delay=4.0,
+            exp_base=1.5,
+        ),
+    )
 
 
 def get_store(store_name: str) -> str | None:
