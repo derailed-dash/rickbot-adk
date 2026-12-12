@@ -113,12 +113,14 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     }
 
     res.flushHeaders();
+    const flushableRes = res as NextApiResponse & { flush?: () => void };
     const reader = upstream.body.getReader();
     try {
       while (true) {
         const { done, value } = await reader.read();
         if (done) break;
         res.write(Buffer.from(value));
+        flushableRes.flush?.();
       }
     } finally {
       await reader.cancel().catch(() => {});
