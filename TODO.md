@@ -76,11 +76,13 @@
 - [x] Migrate GitHub Actions workflows to Dazbo's `gemini-review-action` (using `install-gemini-code-review-action` skill).
 - [x] Check if guidance in README.md or GEMINI.md is outdated or redundant. (Consider my broader harness configuration.)
 - [x] Perform Python/ADK/GenAI/Gemini 4 Hydrogen & Interactions API upgrade (per `/home/darren/localdev/dazbo-portfolio/docs/MIGRATION-GEMINI-4-INTERACTIONS.md`).
-- [ ] Upgrade Next.js frontend packages, Node base image (`src/nextjs_fe/Dockerfile`), and fix frontend SSE/BFF token proxy findings (`C5`, `H1–H3`, `M1–M3`).
+- [x] Upgrade Next.js frontend packages, Node base image (`src/nextjs_fe/Dockerfile`), and fix frontend SSE/BFF token proxy findings (`C5`, `H1–H3`, `M1–M3`).
+- [ ] Introduce my 3-tier rubric and some evals (if they don't already exist)
 - [ ] Look at options for fully removing `.env.enc` secrets.
 - [ ] Recommend hygiene fixes and other enhancements based on current best practices and recent advancements.
 - [ ] Make use of my dazbo portfolio firebase, as a possible replacement for the slow file search tool (and research options)
 - [ ] Review and implement persistent / TTL-bounded session storage (replace unbounded `InMemorySessionService`).
 - [ ] Add housekeeping for old user data in Firestore (non supporters)
 - [ ] Add upgrade / payment flow
+- [ ] Upgrade frontend UI stack to React 19, MUI v7, and `react-markdown` v10.
 - [ ] Add voice / live.

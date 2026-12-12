@@ -11,7 +11,7 @@ export default function AuthButton() {
           {session.user?.name}
         </Typography>
         <Avatar 
-          src={session.user?.image || ""} 
+          src={session.user?.image || undefined} 
           alt={session.user?.name || ""}
           sx={{ width: 32, height: 32 }}
         />
