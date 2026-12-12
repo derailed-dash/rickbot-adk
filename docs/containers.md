@@ -39,44 +39,35 @@ This Dockerfile builds the Next.js frontend application.
 *   **Standalone Output**: We use Next.js's `output: 'standalone'` feature (configured in `next.config.js`) to automatically trace and include only the necessary files for production, significantly reducing image size.
 *   **Security**: Runs as a non-root user `nextjs`.
 
-### 3. Streamlit UI (`Dockerfile.streamlit`)
-
-This file builds the legacy Streamlit interface (and is also used by the ADK web playground).
-
-*   **Original Name:** `Dockerfile` (Renamed to `Dockerfile.streamlit` for clarity).
-*   **Base Image**: `python:3.12-slim`.
-*   **Usage**: Used for the `streamlit_fe` service and CI/CD pipelines (until they are fully migrated to the sidecar pattern).
-
-### 4. Unified Container (`Dockerfile.unified`)
+### 3. Unified Container (`Dockerfile.unified`)
 
 This Dockerfile combines both the Frontend and Backend into a single image, providing a simplified deployment option.
 
 #### Architectural Rationale
 
-The unified container provides a simplified deployment strategy by merging the Python and Node.js runtimes. For the high-level design decisions and cost-benefit analysis of this approach, see the [Container Strategy](file:///home/darren/localdev/python/rickbot-adk/docs/design.md#3-container-strategy) section in the Design Documentation.
+The unified container provides a simplified deployment strategy by merging the Python and Node.js runtimes. For the high-level design decisions and cost-benefit analysis of this approach, see the [Container Strategy](design.md#3-container-strategy) section in the Design Documentation.
 
 #### Build Strategy
 
-The `Dockerfile.unified` uses a **three-stage build** process:
+The `Dockerfile.unified` uses a **multi-stage build** process:
 
 1.  **Backend Builder Stage** (`backend-builder`):
-    *   Base: `python:3.12-slim`
+    *   Base: `python:3.13-slim-bookworm`
     *   Installs Python dependencies using `uv sync --locked --no-dev`
     *   Whitelists only backend code (`src/main.py`, `src/rickbot_agent/`, `src/rickbot_utils/`)
     *   Creates a `.venv` with production dependencies
 
 2.  **Frontend Builder Stage** (`frontend-builder`):
-    *   Base: `node:18-alpine`
+    *   Base: `node:22-alpine`
     *   Installs Node.js dependencies via `npm ci`
     *   Builds Next.js in standalone mode (`npm run build`)
     *   Outputs a minimal production bundle in `.next/standalone/`
 
-3.  **Final Unified Stage**:
-    *   Base: `python:3.12-slim`
-    *   Installs Node.js runtime (required for Next.js)
+3.  **Node Runtime Source & Final Unified Stage**:
+    *   Base: `python:3.13-slim-bookworm` + `libstdc++6`, copying `/usr/local/bin/node` from `node:22-bookworm-slim`
     *   Copies backend `.venv` and source from `backend-builder`
     *   Copies frontend standalone bundle from `frontend-builder`
-    *   Uses `scripts/start-unified.sh` to orchestrate both processes
+    *   Uses `scripts/start-unified.sh` to orchestrate both processes with clean `SIGTERM`/`SIGINT` handling
 
 #### Inter-Process Communication
 
@@ -161,20 +152,15 @@ The `docker-compose.yml` file orchestrates these services for a seamless local d
     *   Builds from `Dockerfile.api`.
     *   Exposes port `8080`.
     *   Mounts the local `src` directory for live reloading during development (though full rebuilds are safer for structural changes).
-    *   Mounts Google Cloud credentials (ADC) to allow access to Vertex AI and Secret Manager.
+    *   Mounts Google Cloud credentials (ADC, read-only) to allow access to Firestore and Secret Manager.
     *   Sets `BACKEND_ALLOW_MOCK_AUTH=true` to enable local testing without real OAuth.
 
 *   **`frontend`**:
-    *   Builds from `src/nextjs_fe/Dockerfile`.
+    *   Builds from `src/nextjs_fe/Dockerfile` (`node:22-alpine`).
     *   Exposes port `3000`.
-    *   **Critical Configuration**: Passes `NEXT_PUBLIC_API_URL: http://localhost:8080` as a build argument. This ensures the client-side React app knows where to find the API (which is mapped to localhost:8080 by Docker Compose).
+    *   **BFF Proxy**: Routes `/api/backend/*` to `BACKEND_INTERNAL_URL` (`http://backend:8080` in Docker Compose, `http://127.0.0.1:8000` in unified container).
     *   **Environment Variables**: Loads secrets (like `NEXTAUTH_SECRET`, OAuth credentials) and configuration directly from `src/nextjs_fe/.env.local` via the `env_file` directive.
-    *   **Mock Auth**: By default, the Mock Login provider is disabled in production builds. To enable it (e.g., for local Docker testing), set `NEXT_PUBLIC_ALLOW_MOCK_AUTH=true`. Use `src/nextjs_fe/.env.local` or Docker environment variables to control this.
-
-*   **`streamlit_fe`**:
-    *   Legacy interface, also available for testing.
-    *   Builds from `Dockerfile.streamlit`.
-    *   Exposes port `8501`.
+    *   **Mock Auth**: By default, the Mock Login provider is disabled in production builds. To enable it locally in Docker, set server-only `ALLOW_MOCK_AUTH=true`.
 
 ### Running the Environment
 
@@ -201,18 +187,17 @@ make docker-frontend        # Launch only Next.js
 If you need to test a single image (e.g., the unified container) without Docker Compose:
 
 ```bash
-# 1. Build the image
-export VERSION=$(git rev-parse --short HEAD)
-docker build -t $SERVICE_NAME:$VERSION .
+# 1. Build the unified image
+docker build -f Dockerfile.unified -t rickbot-adk:local .
 
 # 2. Run the container
-# Note: You must mount your Google Cloud ADC for Vertex AI access
+# Mount your Google Cloud ADC (read-only) for Firestore and Secret Manager access
 docker run --rm -p 8080:8080 \
-  -e GOOGLE_CLOUD_PROJECT=$GOOGLE_CLOUD_PROJECT \
-  -e GOOGLE_GENAI_USE_VERTEXAI=true \
+  --env-file .env \
+  --env-file src/nextjs_fe/.env.local \
   -e GOOGLE_APPLICATION_CREDENTIALS="/app/.config/gcloud/application_default_credentials.json" \
-  --mount type=bind,source=${HOME}/.config/gcloud,target=/app/.config/gcloud \
-  $SERVICE_NAME:$VERSION
+  --mount type=bind,source=${HOME}/.config/gcloud,target=/app/.config/gcloud,readonly \
+  rickbot-adk:local
 ```
 
 ## Evolution & Troubleshooting: The Unified Container Journey
