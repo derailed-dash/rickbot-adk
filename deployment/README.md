@@ -76,8 +76,8 @@ Exclusively used by the Next.js application.
 
 | Variable | Purpose |
 | :--- | :--- |
-| `NEXT_PUBLIC_ALLOW_MOCK_AUTH` | Enables the "Mock Login" provider in the UI. |
-| `NEXT_PUBLIC_API_URL` | URL of the backend API (e.g., `http://localhost:8000`). |
+| `ALLOW_MOCK_AUTH` | Server-only flag enabling the "Mock Login" provider in development. |
+| `BACKEND_INTERNAL_URL` | Server-side BFF proxy target URL (e.g., `http://127.0.0.1:8000`). |
 | `MOCK_AUTH_USER` | Email address assigned to the mock user identity. |
 
 #### `NEXTAUTH_URL` Management

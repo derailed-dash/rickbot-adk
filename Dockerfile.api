@@ -1,7 +1,10 @@
 # ---- Builder Stage ----
-FROM python:3.13-slim AS builder
+FROM python:3.13-slim-bookworm AS builder
 
 COPY --from=ghcr.io/astral-sh/uv:0.11.25 /uv /uvx /bin/
+
+ENV UV_COMPILE_BYTECODE=1 \
+    UV_LINK_MODE=copy
 
 WORKDIR /app
 
@@ -23,10 +26,12 @@ RUN --mount=type=cache,id=uv-cache,target=/root/.cache/uv \
     uv sync --locked --no-dev
 
 # ---- Final Stage ----
-FROM python:3.13-slim
+FROM python:3.13-slim-bookworm
 
 ENV WORKDIR=/app \
-    APP_USER=app-user
+    APP_USER=app-user \
+    PYTHONUNBUFFERED=1 \
+    PYTHONDONTWRITEBYTECODE=1
 
 WORKDIR ${WORKDIR}
 
@@ -55,5 +60,5 @@ ENV COMMIT_SHA=${COMMIT_SHA}
 
 EXPOSE 8080
 
-# Run the FastAPI server
-CMD ["fastapi", "run", "src/main.py", "--port", "8080", "--host", "0.0.0.0"]
+# Run the FastAPI server directly via uvicorn (avoids CLI wrapper overhead)
+CMD ["uvicorn", "src.main:app", "--host", "0.0.0.0", "--port", "8080"]

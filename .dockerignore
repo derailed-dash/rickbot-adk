@@ -30,3 +30,8 @@ yarn-error.log
 .DS_Store
 src/nextjs_fe/.next
 src/nextjs_fe/node_modules
+docs/
+notebooks/
+media/
+deployment/
+src/tests/

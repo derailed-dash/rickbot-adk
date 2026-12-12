@@ -19,7 +19,7 @@ We utilize optimized Dockerfiles for each service to ensure minimal image sizes 
 
 This Dockerfile builds the Python FastAPI backend.
 
-*   **Base Image**: `python:3.13-slim` for a small footprint.
+*   **Base Image**: `python:3.13-slim-bookworm` for a small footprint (aligned with `Dockerfile.unified`).
 *   **Multi-Stage Build**:
     *   **Builder Stage**: Installs dependencies using `uv` (an extremely fast Python package manager) into a virtual environment.
     *   **Final Stage**: Copies the virtual environment and only the necessary source code (`src/main.py`, `src/rickbot_agent/`, `src/rickbot_utils/`) from the builder.
@@ -33,7 +33,7 @@ This Dockerfile builds the Next.js frontend application.
 *   **Base Image**: `node:22-alpine`.
 *   **Multi-Stage Build**:
     *   **Deps**: Installs dependencies (`npm ci`).
-    *   **Builder**: Builds the Next.js application (`npm run build`). It accepts `NEXT_PUBLIC_API_URL` as a build argument to bake in the API endpoint.
+    *   **Builder**: Builds the Next.js application (`npm run build`). All backend API traffic is routed at runtime through the Next.js BFF proxy (`/api/backend/*`).
     *   **Runner**: A lightweight production image that runs the app.
 *   **Standalone Output**: We use Next.js's `output: 'standalone'` feature (configured in `next.config.js`) to automatically trace and include only the necessary files for production, significantly reducing image size.
 *   **Security**: Runs as a non-root user `nextjs`.
@@ -240,7 +240,7 @@ Our solutions align with industry standard workarounds for these specific proxy 
 
 1.  **Layer Caching**: Order Dockerfile commands from least-to-most frequently changing (dependencies before source code) to maximize cache hits.
 2.  **Whitelist, Don't Blacklist**: Explicitly `COPY` only what's needed rather than copying everything and excluding files. This prevents accidental inclusion of sensitive data.
-3.  **Build Arguments**: Use `ARG` for configuration that changes between environments (e.g., `NEXT_PUBLIC_API_URL`).
+3.  **Build Arguments**: Use `ARG` for build-time metadata that varies between builds (e.g., `COMMIT_SHA`).
 
 ### Unified Container Trade-offs
 

@@ -22,7 +22,7 @@ resource "google_cloud_run_v2_service" "app_staging" {
 
       resources {
         limits = {
-          cpu    = "1"
+          cpu    = "2"
           memory = "1Gi"
         }
         cpu_idle          = true
@@ -90,7 +90,7 @@ resource "google_cloud_run_v2_service" "app_prod" {
 
       resources {
         limits = {
-          cpu    = "1"
+          cpu    = "2"
           memory = "1Gi"
         }
         cpu_idle          = true

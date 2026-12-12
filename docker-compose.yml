@@ -15,6 +15,7 @@ services:
       - APP_NAME=${APP_NAME}
       - AGENT_NAME=${AGENT_NAME}
       - GOOGLE_GENAI_USE_VERTEXAI=${GOOGLE_GENAI_USE_VERTEXAI}
+      - PORTFOLIO_PROJECT_ID=${PORTFOLIO_PROJECT_ID:-dazbo-portfolio}
       - MODEL=${MODEL}
       - AUTH_REQUIRED=${AUTH_REQUIRED}
       - RATE_LIMIT=${RATE_LIMIT}
@@ -31,15 +32,12 @@ services:
     build:
       context: src/nextjs_fe
       dockerfile: Dockerfile
-      args:
-        NEXT_PUBLIC_API_URL: http://localhost:8080
     ports:
       - "3000:3000"
     env_file:
       - src/nextjs_fe/.env.local
     environment:
       - BACKEND_INTERNAL_URL=http://backend:8080
-      - NEXT_PUBLIC_API_URL=http://localhost:8080
       - NEXTAUTH_URL=http://localhost:3000
       - ALLOW_MOCK_AUTH=true
       - MOCK_AUTH_USER=mock@example.com
@@ -68,8 +66,6 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.unified
-      args:
-        NEXT_PUBLIC_API_URL: /api
     ports:
       - "8080:8080"
     env_file:
@@ -82,6 +78,7 @@ services:
       - APP_NAME=${APP_NAME}
       - AGENT_NAME=${AGENT_NAME}
       - GOOGLE_GENAI_USE_VERTEXAI=${GOOGLE_GENAI_USE_VERTEXAI}
+      - PORTFOLIO_PROJECT_ID=${PORTFOLIO_PROJECT_ID:-dazbo-portfolio}
       - MODEL=${MODEL}
       - AUTH_REQUIRED=${AUTH_REQUIRED}
       - RATE_LIMIT=${RATE_LIMIT}
