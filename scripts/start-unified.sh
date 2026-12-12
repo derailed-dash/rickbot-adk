@@ -51,8 +51,8 @@ export HOSTNAME=0.0.0.0
 node server.js &
 NEXT_PID=$!
 
-wait -n "$FASTAPI_PID" "$NEXT_PID"
-EXIT_CODE=$?
+EXIT_CODE=0
+wait -n "$FASTAPI_PID" "$NEXT_PID" || EXIT_CODE=$?
 echo "A managed process exited with status ${EXIT_CODE}; terminating container." >&2
 cleanup
 exit "$EXIT_CODE"

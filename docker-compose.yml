@@ -40,6 +40,7 @@ services:
     environment:
       - NEXT_PUBLIC_API_URL=http://localhost:8080
       - NEXTAUTH_URL=http://localhost:3000
+      - ALLOW_MOCK_AUTH=true
       - NEXT_PUBLIC_ALLOW_MOCK_AUTH=true
       - MOCK_AUTH_USER=mock@example.com
     restart: unless-stopped
@@ -88,6 +89,7 @@ services:
       - COMMIT_SHA=${COMMIT_SHA:-}
       - BACKEND_ALLOW_MOCK_AUTH=true
       - NEXTAUTH_URL=http://localhost:8080
+      - ALLOW_MOCK_AUTH=true
       - NEXT_PUBLIC_ALLOW_MOCK_AUTH=true
       - MOCK_AUTH_USER=mock@example.com
     volumes:

@@ -105,7 +105,7 @@ build-backend = "hatchling.build"
 
 
 [tool.pytest.ini_options]
-pythonpath = "."
+pythonpath = [".", "src"]
 asyncio_default_fixture_loop_scope = "function"
 testpaths = ["src/tests"] # This helps pytest to find tests, making collection faster
 filterwarnings = [

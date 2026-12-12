@@ -78,3 +78,19 @@ def test_get_artifact_sets_security_headers():
     assert resp.headers.get("x-content-type-options") == "nosniff"
     assert "attachment" in resp.headers.get("content-disposition", "")
     assert 'filename="notes.txt"' in resp.headers.get("content-disposition", "")
+
+
+@pytest.mark.asyncio
+async def test_process_files_sanitises_windows_backslash_and_rejects_header_injection():
+    artifact_service = MagicMock()
+    artifact_service.save_artifact = AsyncMock()
+
+    win_upload = _make_upload(r"..\..\win_file.png", b"\x89PNG\r\n", "image/png")
+    parts = await _process_files([win_upload], "mock:u1", "sess1", artifact_service)
+    assert len(parts) == 1
+    assert artifact_service.save_artifact.call_args.kwargs["filename"] == "user:win_file.png"
+
+    bad_upload = _make_upload('evil";filename="x.png', b"\x89PNG\r\n", "image/png")
+    with pytest.raises(HTTPException) as excinfo:
+        await _process_files([bad_upload], "mock:u1", "sess1", artifact_service)
+    assert excinfo.value.status_code == 400

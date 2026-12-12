@@ -2,7 +2,7 @@ import argparse
 import os
 
 import google.auth
-from google.cloud import firestore
+from google.cloud import firestore_v1 as firestore
 
 
 def seed_firestore(project_id):

@@ -65,6 +65,7 @@ def get_user_role(user_id: str, provider: str) -> str:
             logger.debug(f"No Firestore document found for user_id '{user_id}' ({provider})")
     except Exception as e:
         logger.error(f"Error retrieving role for user_id '{user_id}': {e}")
+        raise
 
     return "standard"
 

@@ -172,7 +172,7 @@ make install && make adk-playground
 
 ### Running the Full Stack
 
-For detailed instructions on running individual components (Next.js, FastAPI, Streamlit) or the full orchestration in Docker, see the **[Container Architecture & Local Dev](docs/containers.md)** guide.
+For detailed instructions on running individual components (Next.js, FastAPI) or the full orchestration in Docker, see the **[Container Architecture & Local Dev](docs/containers.md)** guide.
 
 ### Running the React UI
 

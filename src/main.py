@@ -23,6 +23,7 @@ Notes:
 import asyncio
 import json
 import os
+import re
 import uuid
 from collections.abc import AsyncGenerator
 from datetime import datetime
@@ -154,6 +155,23 @@ app.add_middleware(
 )
 
 
+_SAFE_FILENAME_RE = re.compile(r"^[A-Za-z0-9._ -]+$")
+
+
+def _sanitise_filename(raw_filename: str) -> str:
+    """Normalise path separators, strip directory components, and reject header-injection characters."""
+    normalised = raw_filename.replace("\\", "/")
+    safe_name = os.path.basename(normalised).strip()
+    if (
+        not safe_name
+        or safe_name in {".", ".."}
+        or any(ord(c) < 32 or ord(c) == 127 for c in safe_name)
+        or not _SAFE_FILENAME_RE.match(safe_name)
+    ):
+        raise HTTPException(status_code=400, detail="Invalid filename.")
+    return safe_name
+
+
 async def check_persona_access(
     personality: Annotated[str, Form()] = "Rick",
     user: AuthUser = Depends(verify_token),
@@ -165,13 +183,12 @@ async def check_persona_access(
 
     try:
         required_role = get_required_role(personality)
+        user_role = get_user_role(user.id, user.provider) if user else "standard"
     except Exception as e:
         logger.error(f"RBAC lookup failed for persona '{personality}': {e}")
         raise HTTPException(status_code=503, detail="Authorization service temporarily unavailable") from e
 
-    user_role = "standard"
     if user:
-        user_role = get_user_role(user.id, user.provider)
         logger.info(
             f"RBAC Check: user_id='{user.id}', provider='{user.provider}', "
             f"role='{user_role}', persona='{personality}', required='{required_role}'"
@@ -232,9 +249,7 @@ async def _process_files(
         if not f.filename:
             continue
 
-        safe_filename = os.path.basename(f.filename).strip()
-        if not safe_filename or safe_filename in {".", ".."}:
-            raise HTTPException(status_code=400, detail="Invalid filename.")
+        safe_filename = _sanitise_filename(f.filename)
 
         mime_type = (f.content_type or "application/octet-stream").split(";")[0].strip().lower()
         if mime_type not in ALLOWED_UPLOAD_MIME_TYPES:
@@ -328,27 +343,31 @@ async def chat(
     logger.debug(f"Running agent for session: {current_session_id}")
     final_msg = ""
     response_attachments: list[Part] = []
-    async with asyncio.timeout(CHAT_STREAM_TIMEOUT_SECONDS):
-        async for event in runner.run_async(
-            user_id=user_id,
-            session_id=current_session_id,
-            new_message=new_message,
-        ):
-            # Log tool calls and transfers
-            if function_calls := event.get_function_calls():
-                for fc in function_calls:
-                    logger.debug(f"Session {current_session_id} calling tool: {fc.name}")
-            if event.actions and event.actions.transfer_to_agent:
-                logger.debug(f"Session {current_session_id} transferring to agent: {event.actions.transfer_to_agent}")
+    try:
+        async with asyncio.timeout(CHAT_STREAM_TIMEOUT_SECONDS):
+            async for event in runner.run_async(
+                user_id=user_id,
+                session_id=current_session_id,
+                new_message=new_message,
+            ):
+                # Log tool calls and transfers
+                if function_calls := event.get_function_calls():
+                    for fc in function_calls:
+                        logger.debug(f"Session {current_session_id} calling tool: {fc.name}")
+                if event.actions and event.actions.transfer_to_agent:
+                    logger.debug(f"Session {current_session_id} transferring to agent: {event.actions.transfer_to_agent}")
 
-            if event.is_final_response() and event.content and event.content.parts:
-                for part in event.content.parts:
-                    if getattr(part, "thought", False):
-                        continue
-                    if part.text:
-                        final_msg += part.text
-                    elif part.inline_data:  # Check for other types of parts (e.g., images)
-                        response_attachments.append(part)
+                if event.is_final_response() and event.content and event.content.parts:
+                    for part in event.content.parts:
+                        if getattr(part, "thought", False) is True:
+                            continue
+                        if part.text:
+                            final_msg += part.text
+                        elif part.inline_data:  # Check for other types of parts (e.g., images)
+                            response_attachments.append(part)
+    except TimeoutError as e:
+        logger.error(f"Chat timed out after {CHAT_STREAM_TIMEOUT_SECONDS}s for session: {current_session_id}")
+        raise HTTPException(status_code=504, detail="Agent response timed out. Please try again.") from e
 
     logger.debug(f"Agent for session {current_session_id} finished.")
     logger.debug(f"Final message snippet: {final_msg[:100]}...")
@@ -486,7 +505,7 @@ async def chat_stream(
                     # For model responses, we want to stream the chunks (filtering thought blocks)
                     if event.content and event.content.parts:
                         for part in event.content.parts:
-                            if getattr(part, "thought", False):
+                            if getattr(part, "thought", False) is True:
                                 continue
                             if part.text:
                                 yield f"data: {json.dumps({'chunk': part.text})}\n\n"
@@ -545,9 +564,7 @@ def read_root(request: Request):
 async def get_artifact(filename: str, request: Request, user: AuthUser = Depends(verify_token)) -> Response:
     """Retrieves a saved artifact for the user."""
     user_id = user.email
-    safe_filename = os.path.basename(filename).strip()
-    if not safe_filename or safe_filename in {".", ".."}:
-        raise HTTPException(status_code=400, detail="Invalid artifact filename")
+    safe_filename = _sanitise_filename(filename)
 
     artifact_filename = f"user:{safe_filename}"
 

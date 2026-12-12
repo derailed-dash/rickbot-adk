@@ -80,3 +80,18 @@ async def test_check_persona_access_fails_closed_with_503_on_firestore_error():
             await check_persona_access(personality="Rick", user=mock_user)
 
     assert excinfo.value.status_code == 503
+
+
+@pytest.mark.asyncio
+async def test_check_persona_access_fails_closed_with_503_on_user_role_error():
+    """Firestore errors during user role lookup must return 503 instead of false 403 for supporters."""
+    from fastapi import HTTPException
+
+    mock_user = AuthUser(id="user123", email="user@example.com", name="Test User", provider="mock")
+
+    with patch("main.get_required_role", return_value="supporter"), \
+         patch("main.get_user_role", side_effect=RuntimeError("Firestore down")):
+        with pytest.raises(HTTPException) as excinfo:
+            await check_persona_access(personality="Dazbo", user=mock_user)
+
+    assert excinfo.value.status_code == 503

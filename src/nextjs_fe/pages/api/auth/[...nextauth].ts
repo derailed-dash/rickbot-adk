@@ -14,10 +14,9 @@ const providers: any[] = [
     }),
 ];
 
-// Conditionally add Mock Provider (server-only env var; never use NEXT_PUBLIC_* here)
+// Conditionally add Mock Provider (server-only ALLOW_MOCK_AUTH runtime var; never NEXT_PUBLIC_*)
 const allowMockAuth =
-  process.env.NODE_ENV === "development" ||
-  (process.env.NODE_ENV !== "production" && process.env.ALLOW_MOCK_AUTH === "true");
+  process.env.NODE_ENV === "development" || process.env.ALLOW_MOCK_AUTH === "true";
 
 if (allowMockAuth) {
   providers.push(

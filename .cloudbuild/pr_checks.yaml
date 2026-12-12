@@ -28,7 +28,7 @@ steps:
       - "-c"
       - |
         pip install --no-cache-dir uv
-        GOOGLE_CLOUD_PROJECT=rickbot-adk-dev uv run --no-sync pytest src/tests/unit
+        PYTHONPATH=src GOOGLE_CLOUD_PROJECT=rickbot-adk-dev uv run --no-sync pytest src/tests/unit
 
 logsBucket: gs://${PROJECT_ID}-logs-data/build-logs
 options:
