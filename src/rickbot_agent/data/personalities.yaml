@@ -52,6 +52,5 @@
   welcome: "I'm ready to talk about anything!"
   prompt_question: "Talk to me. I'm listening."
   temperature: 1.0
-  model: "gemini-4-neon"
   portfolio_firestore_enabled: true
   file_search_description: "Dazbo's portfolio (projects, blogs, videos, bio), Google Cloud (GCP), enterprise cloud architecture, cloud migration, agentic AI, Gemini, ADK."

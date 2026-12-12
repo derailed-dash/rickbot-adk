@@ -483,9 +483,7 @@ async def chat_stream(
 
                     event = item
                     timestamp = datetime.now().isoformat()
-                    # Debug logging for event type
                     logger.debug(f"[{timestamp}] Received ADK event: {type(event).__name__}")
-                    yield f"data: {json.dumps({'debug': {'event_type': type(event).__name__, 'ts': timestamp}})}\n\n"
 
                     if hasattr(event, "finish_reason") and event.finish_reason:
                         logger.debug(f"Event finish reason: {event.finish_reason}")
@@ -559,8 +557,8 @@ async def chat_stream(
         event_generator(),
         media_type="text/event-stream",
         headers={
-            # Prevent caching by browsers and proxies
-            "Cache-Control": "no-cache",
+            # Prevent caching and compression buffering by browsers and proxies
+            "Cache-Control": "no-cache, no-transform",
             "Connection": "keep-alive",
             # Explicitly tell Nginx/Cloud Proxies NOT to buffer the stream.
             # Critical fix for "The Silence" problem.
