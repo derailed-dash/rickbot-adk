@@ -13,6 +13,7 @@ Authenticates via Application Default Credentials (ADC) against `PORTFOLIO_PROJE
 from __future__ import annotations
 
 import asyncio
+import itertools
 import re
 import time
 import weakref
@@ -24,7 +25,9 @@ from rickbot_utils.config import config, logger
 
 PORTFOLIO_CACHE_TTL_SECONDS = 300.0
 _FIRESTORE_TIMEOUT_SECONDS = 10.0
-_MAX_SEARCH_RESULTS = 25
+_MAX_SEARCH_RESULTS = 15
+_MAX_SNIPPET_CHARS = 220
+_MAX_SEARCH_CHARS = 4_000
 _MAX_DOCUMENT_CHARS = 12_000
 _ALLOWED_COLLECTIONS = frozenset({"projects", "blogs", "videos", "content"})
 _COLLECTION_PROJECTION: dict[str, tuple[str, ...]] = {
@@ -161,11 +164,22 @@ def _format_tags(raw_tags: Any) -> str:
     return ""
 
 
+def _truncate_snippet(value: Any, max_chars: int = _MAX_SNIPPET_CHARS) -> str:
+    text = " ".join(str(value or "").split())
+    if len(text) <= max_chars:
+        return text
+    cutoff = max_chars - 3
+    truncated = text[:cutoff]
+    if " " in truncated:
+        truncated = truncated.rsplit(" ", 1)[0]
+    return truncated.rstrip() + "..."
+
+
 def _format_project(project: dict[str, Any]) -> str:
     url = project.get("repo_url") or project.get("demo_url") or "No URL"
     return (
         f"[Project] ID: {project.get('id')} | Title: {project.get('title', '')} | "
-        f"Desc: {project.get('description', '')} (URL: {url}, Tags: {_format_tags(project.get('tags'))})"
+        f"Desc: {_truncate_snippet(project.get('description'))} (URL: {url}, Tags: {_format_tags(project.get('tags'))})"
     )
 
 
@@ -177,18 +191,18 @@ def _format_blog(blog: dict[str, Any], *, use_ai_summary: bool = False) -> str:
     if use_ai_summary and ai_summary:
         return (
             f"[Blog] ID: {blog.get('id')} | Title: {blog.get('title', '')} | "
-            f"AI Summary: {ai_summary[:200]}... (URL: {url}, Tags: {tags})"
+            f"AI Summary: {_truncate_snippet(ai_summary)} (URL: {url}, Tags: {tags})"
         )
     return (
         f"[Blog] ID: {blog.get('id')} | Title: {blog.get('title', '')} | "
-        f"Summary: {summary} (URL: {url}, Tags: {tags})"
+        f"Summary: {_truncate_snippet(summary)} (URL: {url}, Tags: {tags})"
     )
 
 
 def _format_video(video: dict[str, Any]) -> str:
     return (
         f"[Video] ID: {video.get('id')} | Title: {video.get('title', '')} | "
-        f"Desc: {video.get('description', '')} (URL: {video.get('video_url', 'No URL')}, "
+        f"Desc: {_truncate_snippet(video.get('description'))} (URL: {video.get('video_url', 'No URL')}, "
         f"Date: {video.get('publish_date', '')})"
     )
 
@@ -233,7 +247,9 @@ async def search_dazbo_portfolio(query: str) -> str:
         logger.warning(f"Failed to query Dazbo portfolio Firestore ({config.portfolio_project_id}): {e}")
         return "PORTFOLIO_UNAVAILABLE: Could not access Dazbo's portfolio database. Fall back to SearchAgent if needed."
 
-    results: list[str] = []
+    project_hits: list[str] = []
+    blog_hits: list[str] = []
+    video_hits: list[str] = []
     seen_keys: set[tuple[str, str]] = set()
     query_lower = query.lower().strip()
 
@@ -243,7 +259,7 @@ async def search_dazbo_portfolio(query: str) -> str:
         tags = _format_tags(p.get("tags"))
         if query_lower in title.lower() or query_lower in tags.lower() or query_lower in desc.lower():
             seen_keys.add(("project", str(p.get("id") or "")))
-            results.append(_format_project(p))
+            project_hits.append(_format_project(p))
 
     for b in blogs:
         title = str(b.get("title") or "")
@@ -252,17 +268,25 @@ async def search_dazbo_portfolio(query: str) -> str:
         tags = _format_tags(b.get("tags"))
         if query_lower in title.lower() or query_lower in tags.lower() or query_lower in summary.lower():
             seen_keys.add(("blog", str(b.get("id") or "")))
-            results.append(_format_blog(b, use_ai_summary=not bool(summary.strip())))
+            blog_hits.append(_format_blog(b, use_ai_summary=not bool(summary.strip())))
         elif ai_summary and query_lower in ai_summary.lower():
             seen_keys.add(("blog", str(b.get("id") or "")))
-            results.append(_format_blog(b, use_ai_summary=True))
+            blog_hits.append(_format_blog(b, use_ai_summary=True))
 
     for v in videos:
         title = str(v.get("title") or "")
         desc = str(v.get("description") or "")
         if query_lower in title.lower() or query_lower in desc.lower():
             seen_keys.add(("video", str(v.get("id") or "")))
-            results.append(_format_video(v))
+            video_hits.append(_format_video(v))
+
+    # Interleave exact hits across collections so broad queries don't starve blogs/videos
+    results: list[str] = [
+        hit
+        for group in itertools.zip_longest(project_hits, blog_hits, video_hits)
+        for hit in group
+        if hit is not None
+    ]
 
     # Supplement with token-overlap scoring when no exact hits exist, or when a multi-token
     # query returned fewer than _MAX_SEARCH_RESULTS exact hits.
@@ -324,8 +348,8 @@ async def search_dazbo_portfolio(query: str) -> str:
 
     header = f"Found {matched_count} matching items ({counts_summary}).{truncated_notice}"
     rendered = header + "\n" + "\n".join(results)
-    if len(rendered) > _MAX_DOCUMENT_CHARS:
-        rendered = rendered[:_MAX_DOCUMENT_CHARS] + "\n... [truncated]"
+    if len(rendered) > _MAX_SEARCH_CHARS:
+        rendered = rendered[:_MAX_SEARCH_CHARS] + "\n... [truncated]"
     return rendered
 
 

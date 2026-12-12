@@ -177,9 +177,104 @@ async def test_search_dazbo_portfolio_caps_empty_query_and_handles_two_char_toke
         all_res = await portfolio_tools.search_dazbo_portfolio("")
         ai_res = await portfolio_tools.search_dazbo_portfolio("AI")
 
-    assert "Showing first 25 of 40." in all_res
+    assert "Showing first 15 of 40." in all_res
     assert "Portfolio totals: 40 projects, 0 blogs, 0 videos" in all_res
     assert "AI Project 0" in ai_res
+
+
+@pytest.mark.asyncio
+async def test_search_dazbo_portfolio_interleaves_collections_on_broad_queries() -> None:
+    fake_db = _FakeAsyncClient(
+        {
+            "projects": {f"p{i}": {"title": f"Gemini Project {i}", "description": "Desc"} for i in range(15)},
+            "blogs": {f"b{i}": {"title": f"Gemini Blog {i}", "summary": "Summary"} for i in range(5)},
+            "videos": {f"v{i}": {"title": f"Gemini Video {i}", "description": "Desc"} for i in range(3)},
+        }
+    )
+
+    with patch("rickbot_agent.portfolio_tools._get_portfolio_client", return_value=fake_db):
+        res = await portfolio_tools.search_dazbo_portfolio("gemini")
+
+    assert "Showing first 15 of 23." in res
+    assert "[Project] ID: p0" in res
+    assert "[Blog] ID: b0" in res
+    assert "[Video] ID: v0" in res
+
+
+@pytest.mark.asyncio
+async def test_search_dazbo_portfolio_enforces_max_search_chars_and_ai_summary_truncation() -> None:
+    fake_db = _FakeAsyncClient(
+        {
+            "projects": {},
+            "blogs": {
+                f"b{i}": {
+                    "title": f"Harness Engineering Deep Dive {i} " + ("X" * 120),
+                    "summary": "",
+                    "ai_summary": "Harness " + ("detail " * 80),
+                    "tags": ["harness"],
+                    "url": f"https://example.com/b{i}",
+                }
+                for i in range(10)
+            },
+            "videos": {},
+        }
+    )
+
+    with (
+        patch("rickbot_agent.portfolio_tools._get_portfolio_client", return_value=fake_db),
+        patch.object(portfolio_tools, "_MAX_SEARCH_CHARS", 800),
+    ):
+        res = await portfolio_tools.search_dazbo_portfolio("harness")
+
+    assert "AI Summary:" in res
+    assert res.endswith("\n... [truncated]")
+
+
+def test_truncate_snippet_breaks_on_word_boundary() -> None:
+    snippet = portfolio_tools._truncate_snippet("alpha beta gamma delta epsilon", max_chars=18)
+    assert snippet == "alpha beta..."
+    assert len(snippet) <= 18
+
+
+@pytest.mark.asyncio
+async def test_search_dazbo_portfolio_truncates_long_descriptions_and_summaries() -> None:
+    long_text = "Harness engineering " + ("word " * 120)
+    fake_db = _FakeAsyncClient(
+        {
+            "projects": {
+                "p1": {
+                    "title": "Harness Demo",
+                    "description": long_text,
+                    "tags": ["harness"],
+                }
+            },
+            "blogs": {
+                "b1": {
+                    "title": "Harness Blog",
+                    "summary": long_text,
+                    "tags": ["harness"],
+                    "url": "https://example.com/b1",
+                }
+            },
+            "videos": {
+                "v1": {
+                    "title": "Harness Video",
+                    "description": long_text,
+                    "video_url": "https://youtube.com/watch?v=1",
+                    "publish_date": "2026-01-01",
+                }
+            },
+        }
+    )
+
+    with patch("rickbot_agent.portfolio_tools._get_portfolio_client", return_value=fake_db):
+        res = await portfolio_tools.search_dazbo_portfolio("harness")
+
+    assert "Harness Demo" in res
+    assert "Harness Blog" in res
+    assert "Harness Video" in res
+    assert len(res) < 1500
+    assert res.count("...") == 3
 
 
 @pytest.mark.asyncio
