@@ -28,7 +28,7 @@ substitutions:
   _AGENT_NAME: rickbot_agent
   _LOG_LEVEL: INFO
   _GOOGLE_GENAI_USE_VERTEXAI: "False"
-  _MODEL: "gemini-2.5-flash"
+  _MODEL: "gemini-4-hydrogen"
   _AUTH_REQUIRED: "True"
   _RATE_LIMIT: "60"
   _GOOGLE_CLOUD_LOCATION: "global"

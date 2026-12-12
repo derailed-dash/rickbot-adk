@@ -54,7 +54,7 @@ variable "prod_app_domain_name" {
 variable "app_name" {
   description = "The name of the UI client application"
   type        = string
-  default     = "rickbot_st_ui"
+  default     = "rickbot_react"
 }
 
 variable "agent_name" {
@@ -72,7 +72,7 @@ variable "google_genai_use_vertexai" {
 variable "model" {
   description = "The model used by the agent"
   type        = string
-  default     = "gemini-2.5-flash"
+  default     = "gemini-4-hydrogen"
 }
 
 variable "log_level" {

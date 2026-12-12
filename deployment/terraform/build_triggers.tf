@@ -9,17 +9,20 @@ resource "google_cloudbuild_trigger" "pr_checks" {
   repository_event_config {
     repository = "projects/${var.cicd_runner_project_id}/locations/${var.cb_region}/connections/${var.host_connection_name}/repositories/${var.repository_name}"
     pull_request {
-      branch = "main"
+      branch          = "main"
+      comment_control = "COMMENTS_ENABLED_FOR_EXTERNAL_CONTRIBUTORS_ONLY"
     }
   }
 
   filename = ".cloudbuild/pr_checks.yaml"
   included_files = [
     "src/**",
-    "data_ingestion/**",
+    "scripts/**",
     "deployment/**",
+    ".cloudbuild/**",
     "uv.lock",
-    "Dockerfile.streamlit",
+    "Dockerfile.unified",
+    "Dockerfile.api",
     "pyproject.toml"
   ]
   include_build_logs = "INCLUDE_BUILD_LOGS_WITH_STATUS"
@@ -50,10 +53,11 @@ resource "google_cloudbuild_trigger" "cd_pipeline" {
   filename = ".cloudbuild/staging.yaml"
   included_files = [
     "src/**",
-    "data_ingestion/**",
+    "scripts/**",
     "deployment/**",
+    ".cloudbuild/**",
     "uv.lock",
-    "Dockerfile.streamlit",
+    "Dockerfile.unified",
     "pyproject.toml"
   ]
   include_build_logs = "INCLUDE_BUILD_LOGS_WITH_STATUS"

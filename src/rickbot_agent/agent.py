@@ -1,6 +1,6 @@
 """
 This module defines the main agent for the Rickbot-ADK application.
-It initializes a set of Google Gemini-powered agent, each loaded from a specific personality.
+It initializes a set of Google Gemini-powered agents, each loaded from a specific personality.
 We then cache these agents for fast retrieval.
 """
 
@@ -11,38 +11,40 @@ from typing import Any
 
 from google import genai
 from google.adk.agents import Agent
+from google.adk.models import Gemini
 from google.adk.tools import AgentTool, google_search
-from google.genai.types import GenerateContentConfig
+from google.genai import types
 
 from rickbot_utils.config import config, logger
 
 from .personality import Personality, get_personalities
 from .tools_custom import FileSearchTool
 
-client = genai.Client(
-    vertexai=config.genai_use_vertexai,
-    api_key=os.getenv("GEMINI_API_KEY") if not config.genai_use_vertexai else None
-)
-if not client:
-    logger.error("Could not initialize GenAI client.")
-    raise ValueError("Could not initialize GenAI client.")
+_store_cache: dict[str, str] = {}
 
 
-@functools.cache
-def get_store(store_name: str):
-    """Retrieve the store from the store name.
+def _build_gemini_model() -> Gemini:
+    """Return an ADK Gemini model configured for the Gemini Interactions API."""
+    return Gemini(model=config.model, use_interactions_api=True)
+
+
+def get_store(store_name: str) -> str | None:
+    """Retrieve the File Search Store resource name from its display name.
 
     Note: File Search Stores are a feature of the Gemini Developer API (AI Studio).
-    They are NOT currently supported in Vertex AI. Therefore, we explicitly use 
-    a non-Vertex client to list and retrieve stores.
+    We explicitly construct a non-enterprise client and only cache successful lookups
+    so transient API errors are not cached permanently.
     """
+    if store_name in _store_cache:
+        return _store_cache[store_name]
+
+    api_key = os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY")
     try:
-        # Use a non-Vertex client for store management
-        # Note: genai.Client is now patched, so calling Client() works correctly
-        store_client = genai.Client()
+        store_client = genai.Client(vertexai=False, api_key=api_key)
         for a_store in store_client.file_search_stores.list():
-            if a_store.display_name == store_name:
+            if a_store.display_name == store_name and a_store.name:
                 logger.debug(f"Found and returning store: {a_store.name}")
+                _store_cache[store_name] = a_store.name
                 return a_store.name
     except Exception as e:
         logger.error(f"Error in get_store path (check if Generative Language API is enabled): {e}")
@@ -52,17 +54,17 @@ def get_store(store_name: str):
 
 # ADK Built-in Tool Limitation:
 # A single root agent or a standalone agent can only support ONE built-in tool.
-# See here: https://google.github.io/adk-docs/tools/built-in-tools/#use-built-in-tools-with-other-tools
-# It cannot use other tools (custom or built-in) simultaneously within the same agent.
-# To combine multiple built-in tools or use built-in tools with other custom tools,
-# we should define an agent to wrap the built-in tool. This is the Agent-as-a-Tool pattern.
-# Note: agent-as-tool receives only necessary input, whereas a sub-agent can access the complete session context.
+# See: https://google.github.io/adk-docs/tools/built-in-tools/#use-built-in-tools-with-other-tools
+# We wrap Google Search in a dedicated specialist agent (Agent-as-a-Tool pattern).
 search_agent = Agent(
-    model=config.model,
+    model=_build_gemini_model(),
     name="SearchAgent",
     description="Fallback agent to perform Google Search when internal knowledge base (RagAgent) is insufficient.",
     instruction="You are a fallback agent. Only use Google Search if the request cannot be answered by the RagAgent.",
     tools=[google_search],
+    generate_content_config=types.GenerateContentConfig(
+        thinking_config=types.ThinkingConfig(thinking_level=types.ThinkingLevel.LOW),
+    ),
 )
 
 
@@ -84,7 +86,7 @@ def create_rag_agent(file_store_name: str, personality_name: str, kb_description
         logger.debug(f"RagAgent instructions: {instruction}")
 
         return Agent(
-            model=config.model,
+            model=_build_gemini_model(),
             name="RagAgent",
             description=(
                 f"Specialist knowledge base for {personality_name}, containing: {description_text}. "
@@ -92,6 +94,9 @@ def create_rag_agent(file_store_name: str, personality_name: str, kb_description
             ),
             instruction=instruction,
             tools=[FileSearchTool(file_search_store_names=[store_name])],
+            generate_content_config=types.GenerateContentConfig(
+                thinking_config=types.ThinkingConfig(thinking_level=types.ThinkingLevel.LOW),
+            ),
         )
     else:
         logger.warning("No File Search Store found. RagAgent will not be available.")
@@ -110,9 +115,9 @@ def create_agent(personality: Personality) -> Agent:
     if personality.file_search_store_name:
         logger.debug(f"Adding {personality.file_search_store_name} for personality: {personality.name}")
         rag_agent = create_rag_agent(
-            personality.file_search_store_name, 
-            personality.menu_name, 
-            personality.file_search_description
+            personality.file_search_store_name,
+            personality.menu_name,
+            personality.file_search_description,
         )
         if rag_agent:
             tools.append(AgentTool(agent=rag_agent))
@@ -155,10 +160,13 @@ def create_agent(personality: Personality) -> Agent:
     return Agent(
         name=f"{config.agent_name}_{personality.name}",  # Make agent name unique
         description=f"""A chatbot with the personality of {personality.menu_name} {desc_suffix}""",
-        model=config.model,
+        model=_build_gemini_model(),
         instruction=instruction,
         tools=tools,
-        generate_content_config=GenerateContentConfig(temperature=personality.temperature, top_p=1, max_output_tokens=8192)
+        generate_content_config=types.GenerateContentConfig(
+            thinking_config=types.ThinkingConfig(thinking_level=types.ThinkingLevel.MEDIUM),
+            max_output_tokens=8192,
+        ),
     )
 
 
@@ -188,7 +196,3 @@ def get_agent(personality_name: str) -> Agent:
 
     # Call the cached helper function
     return _get_cached_agent_for_personality(personality)
-
-
-# For backwards compatibility or direct access if needed, though get_agent is preferred.
-# root_agent = get_agent("Rick") # REMOVED to avoid side-effects at import time
