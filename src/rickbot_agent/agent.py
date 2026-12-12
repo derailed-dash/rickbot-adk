@@ -23,9 +23,9 @@ from .tools_custom import FileSearchTool
 _store_cache: dict[str, str] = {}
 
 
-def _build_gemini_model() -> Gemini:
+def _build_gemini_model(model_name: str | None = None) -> Gemini:
     """Return an ADK Gemini model configured for the Gemini Interactions API."""
-    return Gemini(model=config.model, use_interactions_api=True)
+    return Gemini(model=model_name or config.model, use_interactions_api=True)
 
 
 def get_store(store_name: str) -> str | None:
@@ -160,7 +160,7 @@ def create_agent(personality: Personality) -> Agent:
     return Agent(
         name=f"{config.agent_name}_{personality.name}",  # Make agent name unique
         description=f"""A chatbot with the personality of {personality.menu_name} {desc_suffix}""",
-        model=_build_gemini_model(),
+        model=_build_gemini_model(personality.model),
         instruction=instruction,
         tools=tools,
         generate_content_config=types.GenerateContentConfig(

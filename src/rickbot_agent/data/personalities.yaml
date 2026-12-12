@@ -33,7 +33,7 @@
   menu_name: "Yasmin (YasGPT)"
   title: "YasGPT: Don't get it twisted, babe — I’m the main character"
   overview: "Bit of a flirt, bit of a menace, and probably exactly your type 👀"
-  welcome: "You know what what I want."
+  welcome: "You know what I want."
   prompt_question: "You ready for me or what?"
   temperature: 1.0
 
@@ -52,5 +52,6 @@
   welcome: "I'm ready to talk about anything!"
   prompt_question: "Talk to me. I'm listening."
   temperature: 1.0
+  model: "gemini-4-neon"
   file_search_store_name: "rickbot-dazbo-ref"
   file_search_description: "Google Cloud (GCP), enterprise cloud architecture, architecture, cloud migration, agentic AI, Gemini, ADK."

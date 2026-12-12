@@ -9,7 +9,7 @@ from rickbot_agent import agent as agent_module
 from rickbot_agent.personality import Personality
 
 
-def _make_personality() -> Personality:
+def _make_personality(model: str | None = None) -> Personality:
     with patch("os.path.exists", return_value=True), patch("builtins.open", MagicMock()):
         p = Personality(
             name="Rick",
@@ -19,6 +19,7 @@ def _make_personality() -> Personality:
             welcome="Wubba lubba",
             prompt_question="What?",
             temperature=0.9,
+            model=model,
         )
         p.system_instruction = "Be Rick."
         return p
@@ -29,11 +30,21 @@ def test_create_agent_uses_interactions_api_and_thinking_without_temperature():
     created = agent_module.create_agent(persona)
 
     assert isinstance(created.model, Gemini)
+    assert created.model.model == agent_module.config.model
     assert created.model.use_interactions_api is True
     assert created.generate_content_config is not None
     assert created.generate_content_config.temperature is None
     assert created.generate_content_config.thinking_config is not None
     assert created.generate_content_config.thinking_config.thinking_level == types.ThinkingLevel.MEDIUM
+
+
+def test_create_agent_honours_per_persona_model_override():
+    persona = _make_personality(model="gemini-4-neon")
+    created = agent_module.create_agent(persona)
+
+    assert isinstance(created.model, Gemini)
+    assert created.model.model == "gemini-4-neon"
+    assert created.model.use_interactions_api is True
 
 
 def test_get_store_does_not_cache_transient_failures():
