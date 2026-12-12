@@ -32,6 +32,16 @@ const toolMap: Record<string, { label: string; icon: React.ReactNode; color: str
     icon: <StorageIcon fontSize="small" />,
     color: '#39FF14',
   },
+  'search_dazbo_portfolio': {
+    label: "Searching Dazbo's Portfolio",
+    icon: <StorageIcon fontSize="small" />,
+    color: '#39FF14',
+  },
+  'get_dazbo_portfolio_item': {
+    label: 'Reading Portfolio Document',
+    icon: <StorageIcon fontSize="small" />,
+    color: '#39FF14',
+  },
   'Responding': {
     label: 'Responding',
     icon: <PsychologyIcon fontSize="small" />,

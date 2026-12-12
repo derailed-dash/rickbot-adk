@@ -28,7 +28,7 @@ cases:
     personality: Dazbo
     prompt: "What is Dazbo's recommended approach to building agentic applications on Google Cloud?"
     expected_tools:
-      - RagAgent
+      - search_dazbo_portfolio
     criteria:
       - "The response provides concrete architectural guidance relevant to Google Cloud and ADK/Gemini agents."
       - "The response maintains Dazbo's practical, friendly cloud architect voice."
