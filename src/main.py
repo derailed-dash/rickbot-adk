@@ -294,7 +294,18 @@ async def _process_files(
 
 _ADK_TRANSIENT_ERROR_MESSAGE = "The AI model encountered a temporary error. Please try again."
 _ADK_POLICY_ERROR_MESSAGE = "This request could not be completed due to content policies. Please rephrase your prompt."
-_POLICY_ERROR_CODES = frozenset({"SAFETY", "PROHIBITED_CONTENT", "BLOCKLIST", "RECITATION", "SPII"})
+_POLICY_ERROR_CODES = frozenset(
+    {
+        "SAFETY",
+        "PROHIBITED_CONTENT",
+        "BLOCKLIST",
+        "RECITATION",
+        "SPII",
+        "IMAGE_SAFETY",
+        "IMAGE_PROHIBITED_CONTENT",
+        "IMAGE_RECITATION",
+    }
+)
 
 
 def _get_adk_event_error(event: Any) -> tuple[str | int | None, str | None] | None:
@@ -384,6 +395,14 @@ async def chat(
                 if event_error := _get_adk_event_error(event):
                     error_code, error_message = event_error
                     http_status, user_msg, is_max_tokens = _classify_adk_error(error_code)
+                    if is_max_tokens and event.content and event.content.parts:
+                        for part in event.content.parts:
+                            if getattr(part, "thought", False) is True:
+                                continue
+                            if part.text:
+                                final_msg += part.text
+                            elif part.inline_data:
+                                response_attachments.append(part)
                     if is_max_tokens and final_msg.strip():
                         logger.warning("ADK unary response truncated at MAX_TOKENS for session %s", current_session_id)
                         break
@@ -530,12 +549,18 @@ async def chat_stream(
                     if event_error := _get_adk_event_error(event):
                         error_code, error_message = event_error
                         _, user_msg, is_max_tokens = _classify_adk_error(error_code)
-                        if is_max_tokens and yielded_partial:
-                            logger.warning(
-                                "ADK stream truncated at MAX_TOKENS after partial output for session %s",
-                                current_session_id,
-                            )
-                            break
+                        if is_max_tokens:
+                            if not yielded_partial and event.content and event.content.parts:
+                                for part in event.content.parts:
+                                    if getattr(part, "thought", False) is not True and part.text:
+                                        yielded_partial = True
+                                        yield f"data: {json.dumps({'chunk': part.text})}\n\n"
+                            if yielded_partial:
+                                logger.warning(
+                                    "ADK stream truncated at MAX_TOKENS after partial output for session %s",
+                                    current_session_id,
+                                )
+                                break
                         logger.error(
                             "ADK event error for session %s: code=%s message=%s",
                             current_session_id,

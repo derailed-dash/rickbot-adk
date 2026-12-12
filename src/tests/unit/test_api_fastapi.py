@@ -426,6 +426,18 @@ def test_chat_unary_classifies_policy_and_transient_errors(client):
     assert resp_transient.status_code == 503
     assert "temporary error" in resp_transient.json()["detail"]
 
+    async def mock_max_tokens(*args, **kwargs):
+        ev = MagicMock()
+        ev.error_code = "MAX_TOKENS"
+        ev.error_message = "Truncated"
+        ev.content.parts = [MockPart(text="Truncated unary answer")]
+        yield ev
+
+    mock_runner.run_async = mock_max_tokens
+    resp_truncated = c.post("/chat", data={"prompt": "Hello", "personality": "Rick"})
+    assert resp_truncated.status_code == 200
+    assert resp_truncated.json()["response"] == "Truncated unary answer"
+
 
 def test_get_adk_event_error_ignores_bool_and_whitespace():
     from src.main import _get_adk_event_error
