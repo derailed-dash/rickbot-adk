@@ -97,14 +97,15 @@ Rather than a single static "root" agent, Rickbot implements a **Multiple, Cache
 
 Each persona agent is actually a **Primary Agent** that manages a team of specialized **Sub-Agents**. We use the **Agent-as-a-Tool** pattern to maintain high focus:
 *   **Primary Agent**: Handles the persona's voice and dialogue.
-*   **RagAgent**: A specialist tool-agent connected to a **File Search Store**. It returns raw facts only.
+*   **Direct Portfolio Tools (`Dazbo`)**: `search_dazbo_portfolio` (5-minute in-memory TTL cache over `dazbo-portfolio` Firestore) and `get_dazbo_portfolio_item` provide fast, single-hop grounded retrieval with no sub-agent LLM overhead.
+*   **RagAgent (Optional)**: A specialist tool-agent connected to a **File Search Store** for personas opting into `file_search_store_name`.
 *   **SearchAgent**: A fallback tool-agent with access to `google_search`.
 
-### 3. ADK Best Practices: Specialization
+### 3. ADK Best Practices: Specialisation
 
 Rickbot adheres to ADK best practices by avoiding "Monolithic Agents".
-*   **Context Isolation**: By wrapping `google_search` and `FileSearchTool` in separate sub-agents, we prevent "Tool Confusion" where a primary agent might get bogged down with irrelevant technical outputs.
-*   **Hierarchical Retrieval**: The primary agent is instructed via a **Tool Usage Policy** to prioritize `RagAgent` before falling back to `SearchAgent`.
+*   **Low Latency & Context Isolation**: Grounded portfolio lookup runs directly as cached async Python tools (`< 5 ms` warm), while `google_search` stays isolated in a dedicated fallback sub-agent (`SearchAgent`).
+*   **Hierarchical Retrieval**: Grounded personas are instructed via a **Tool Usage Policy** to consult internal knowledge tools before falling back to `SearchAgent`.
 *   **Portability**: The implementation uses `InMemorySessionService` and `InMemoryArtifactService` by default, but is architected to switch to persistent drivers (e.g., Firestore for sessions, GCS for artifacts) without modifying core agent logic.
 
 ## Implementation Details
@@ -131,7 +132,8 @@ To ensure smooth "Typewriter" effects and prevent timeouts (the "Silence" and "H
 ### 3. Secrets & Key Management
 *   **Production**: Cloud Run services mount secrets from **Google Secret Manager** directly as environment variables at runtime.
 *   **Local Development**: `scripts/setup-env.sh` hydrates git-ignored `.env` and `src/nextjs_fe/.env.local` directly from **Google Secret Manager** (`rickbot-adk-dev`).
-*   **API Keys**: The system uses `GEMINI_API_KEY` / `GOOGLE_API_KEY` with the Gemini Developer API (`GOOGLE_GENAI_USE_VERTEXAI=False`, required for Gemini File Search Store RAG).
+*   **API Auth (ADC)**: Cloud Run and local development authenticate to **Gemini Platform** via Application Default Credentials (`GOOGLE_GENAI_USE_VERTEXAI=True`, `GOOGLE_CLOUD_LOCATION=global`), unlocking 95% durable implicit context caching with zero `GEMINI_API_KEY` secrets mounted in Cloud Run.
+*   **Dazbo Portfolio Retrieval**: The `Dazbo` persona queries Dazbo's `dazbo-portfolio` Firestore database directly (read-only `roles/datastore.viewer`) via `search_dazbo_portfolio` (5-minute in-memory TTL cache, < 5 ms warm searches) and `get_dazbo_portfolio_item` — avoiding the slow double-LLM File Search Store hop.
 
 ### 4. Data Management & Recovery
 *   **GCS Artifacts**: Lifecycle Management policies must be configured on the bucket (e.g., delete objects > 30 days old) to avoid indefinite storage costs, as ADK does not enforce retention internally.

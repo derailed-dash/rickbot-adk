@@ -55,6 +55,14 @@ resource "google_project_iam_member" "app_sa_roles" {
   depends_on = [resource.google_project_service.cicd_services, resource.google_project_service.deploy_project_services]
 }
 
+# 3b. Grant application SAs read-only Firestore access to Dazbo's portfolio project
+resource "google_project_iam_member" "app_sa_portfolio_firestore_viewer" {
+  for_each = local.deploy_project_ids
+  project  = var.portfolio_project_id
+  role     = "roles/datastore.viewer"
+  member   = "serviceAccount:${google_service_account.app_sa[each.key].email}"
+}
+
 
 # 4. Allow Cloud Run service SA to pull containers stored in the CICD project
 resource "google_project_iam_member" "cicd_run_invoker_artifact_registry_reader" {

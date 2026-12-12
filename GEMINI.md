@@ -15,7 +15,7 @@ Before running live GCP commands, integration tests, or Terraform:
 
 - **Deployment**: Unified Cloud Run container (`Dockerfile.unified`, Next.js on `:8080` proxying `/api/*` to FastAPI on `127.0.0.1:8000`), managed via Terraform ([`deployment/terraform/`](deployment/terraform/)) and Cloud Build ([`.cloudbuild/`](.cloudbuild/)).
 - **Auth & RBAC**: Google and GitHub OAuth via NextAuth, with user/persona tiers stored in **Firestore**.
-- **RAG & Artifacts**: Gemini File Search Store for reference-backed personas (`Dazbo`), and GCS / in-memory ADK `ArtifactService` for multimodal uploads.
+- **RAG & Artifacts**: Direct read-only cross-project Firestore portfolio tools (`dazbo-portfolio`, 5-min in-memory cache) for `Dazbo` via Gemini Platform ADC (`GOOGLE_GENAI_USE_VERTEXAI=True`), and GCS / in-memory ADK `ArtifactService` for multimodal uploads.
 
 ## Repository Layout
 

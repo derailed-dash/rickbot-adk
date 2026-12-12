@@ -71,6 +71,7 @@ resource "google_cloudbuild_trigger" "cd_pipeline" {
     _APP_NAME                      = var.app_name
     _AGENT_NAME                    = var.agent_name
     _GOOGLE_GENAI_USE_VERTEXAI     = var.google_genai_use_vertexai
+    _PORTFOLIO_PROJECT_ID          = var.portfolio_project_id
     _MODEL                         = var.model
     _LOG_LEVEL                     = "DEBUG"
     _MIN_INSTANCES                 = var.staging_min_instances
@@ -116,6 +117,7 @@ resource "google_cloudbuild_trigger" "deploy_to_prod_pipeline" {
     _APP_NAME                  = var.app_name
     _AGENT_NAME                = var.agent_name
     _GOOGLE_GENAI_USE_VERTEXAI = var.google_genai_use_vertexai
+    _PORTFOLIO_PROJECT_ID      = var.portfolio_project_id
     _MODEL                     = var.model
     _LOG_LEVEL                 = var.log_level
     _MIN_INSTANCES             = var.prod_min_instances
