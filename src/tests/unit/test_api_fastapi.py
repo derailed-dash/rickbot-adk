@@ -537,11 +537,14 @@ def test_chat_stream_logs_info_tool_and_completion_timings(client):
 def test_chat_stream_timeout_logs_persona_ttft_and_tools(client):
     c, mock_runner = client
 
-    async def mock_timeout(*args, **kwargs):
-        raise TimeoutError("upstream stalled")
-        yield  # pragma: no cover
+    class _TimeoutStream:
+        def __aiter__(self):
+            return self
 
-    mock_runner.run_async = mock_timeout
+        async def __anext__(self):
+            raise TimeoutError("upstream stalled")
+
+    mock_runner.run_async = lambda *args, **kwargs: _TimeoutStream()
 
     with patch("src.main.logger") as mock_logger:
         response = c.post("/chat_stream", data={"prompt": "Hello", "personality": "Dazbo"})
