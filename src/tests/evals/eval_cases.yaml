@@ -1,0 +1,34 @@
+# Curated persona & tool-routing evaluation cases for Rickbot-ADK.
+# Run live evals with: make eval (requires GEMINI_API_KEY and GOOGLE_CLOUD_PROJECT).
+
+cases:
+  - id: rick_voice_basic
+    personality: Rick
+    prompt: "Explain what a container image is in two sentences."
+    criteria:
+      - "The response explains what a software container image is accurately."
+      - "The response stays in Rick Sanchez's cynical, sarcastic persona."
+
+  - id: yoda_voice_basic
+    personality: Yoda
+    prompt: "Give me advice on writing clean unit tests."
+    criteria:
+      - "The response gives sensible advice on writing unit tests."
+      - "The response uses Yoda's characteristic inverted syntax and wise tone."
+
+  - id: rick_google_search_routing
+    personality: Rick
+    prompt: "What is the latest stable Python release version as of today?"
+    expected_tools:
+      - SearchAgent
+    criteria:
+      - "The response states a specific Python 3.x version number rather than refusing."
+
+  - id: dazbo_grounded_rag
+    personality: Dazbo
+    prompt: "What is Dazbo's recommended approach to building agentic applications on Google Cloud?"
+    expected_tools:
+      - RagAgent
+    criteria:
+      - "The response provides concrete architectural guidance relevant to Google Cloud and ADK/Gemini agents."
+      - "The response maintains Dazbo's practical, friendly cloud architect voice."
