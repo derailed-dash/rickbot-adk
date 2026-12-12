@@ -32,6 +32,8 @@ def test_create_agent_uses_interactions_api_and_thinking_without_temperature():
     assert isinstance(created.model, Gemini)
     assert created.model.model == agent_module.config.model
     assert created.model.use_interactions_api is True
+    assert created.model.retry_options is not None
+    assert created.model.retry_options.attempts == 4
     assert created.generate_content_config is not None
     assert created.generate_content_config.temperature is None
     assert created.generate_content_config.thinking_config is not None
