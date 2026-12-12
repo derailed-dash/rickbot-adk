@@ -292,6 +292,23 @@ async def _process_files(
     return parts
 
 
+_ADK_ERROR_USER_MESSAGE = "The AI model could not complete this request. Please try again."
+
+
+def _get_adk_event_error(event: Any) -> tuple[str | int | None, str | None] | None:
+    """Return (error_code, error_message) if an ADK event represents an error, else None."""
+    error_code = getattr(event, "error_code", None)
+    error_message = getattr(event, "error_message", None)
+
+    has_code = (isinstance(error_code, str) and bool(error_code.strip())) or (
+        isinstance(error_code, int) and not isinstance(error_code, bool) and error_code != 0
+    )
+    has_message = isinstance(error_message, str) and bool(error_message.strip())
+    if has_code or has_message:
+        return error_code, error_message
+    return None
+
+
 @app.post("/chat", dependencies=[Depends(check_persona_access)])
 @limiter.limit("5 per minute")
 async def chat(
@@ -352,6 +369,16 @@ async def chat(
                 session_id=current_session_id,
                 new_message=new_message,
             ):
+                if event_error := _get_adk_event_error(event):
+                    error_code, error_message = event_error
+                    logger.error(
+                        "ADK event error for session %s: code=%s message=%s",
+                        current_session_id,
+                        error_code,
+                        error_message,
+                    )
+                    raise HTTPException(status_code=503, detail=_ADK_ERROR_USER_MESSAGE)
+
                 # Log tool calls and transfers
                 if function_calls := event.get_function_calls():
                     for fc in function_calls:
@@ -484,19 +511,15 @@ async def chat_stream(
                     event = item
                     logger.debug(f"Received ADK event: {type(event).__name__}")
 
-                    error_code = getattr(event, "error_code", None)
-                    error_message = getattr(event, "error_message", None)
-                    has_error = (isinstance(error_code, (str, int)) and bool(error_code)) or (
-                        isinstance(error_message, str) and bool(error_message)
-                    )
-                    if has_error:
+                    if event_error := _get_adk_event_error(event):
+                        error_code, error_message = event_error
                         logger.error(
                             "ADK event error for session %s: code=%s message=%s",
                             current_session_id,
                             error_code,
                             error_message,
                         )
-                        yield f"data: {json.dumps({'error': 'The AI model returned a temporary error. Please try again.'})}\n\n"
+                        yield f"data: {json.dumps({'error': _ADK_ERROR_USER_MESSAGE})}\n\n"
                         return
 
                     if hasattr(event, "finish_reason") and event.finish_reason:

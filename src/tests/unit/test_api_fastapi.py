@@ -315,7 +315,7 @@ def test_chat_stream_deduplicates_preamble_across_tool_calls(client):
     assert events[-1] == {"done": True}
 
 
-def test_chat_stream_surfaces_adk_error_event(client):
+def test_chat_stream_surfaces_adk_error_event_and_stops_stream(client):
     import json
 
     c, mock_runner = client
@@ -324,12 +324,22 @@ def test_chat_stream_surfaces_adk_error_event(client):
         ev = MagicMock()
         ev.actions = None
         ev.partial = False
-        ev.error_code = "503"
+        ev.error_code = 503
         ev.error_message = "Service temporarily unavailable"
         ev.get_function_calls.return_value = []
         ev.get_function_responses.return_value = []
         ev.content = None
         yield ev
+
+        trailing = MagicMock()
+        trailing.actions = None
+        trailing.partial = True
+        trailing.error_code = None
+        trailing.error_message = None
+        trailing.get_function_calls.return_value = []
+        trailing.get_function_responses.return_value = []
+        trailing.content.parts = [MockPart(text="should not appear")]
+        yield trailing
 
     mock_runner.run_async = mock_run_async
 
@@ -343,5 +353,36 @@ def test_chat_stream_surfaces_adk_error_event(client):
     ]
     errors = [e["error"] for e in events if "error" in e]
     assert len(errors) == 1
-    assert "temporary error" in errors[0]
+    assert "could not complete this request" in errors[0]
+    assert not any("chunk" in e for e in events)
     assert not any(e.get("done") for e in events)
+
+
+def test_chat_unary_returns_503_on_adk_error_event(client):
+    c, mock_runner = client
+
+    async def mock_run_async(*args, **kwargs):
+        ev = MagicMock()
+        ev.error_code = "SAFETY"
+        ev.error_message = None
+        ev.content = None
+        yield ev
+
+    mock_runner.run_async = mock_run_async
+
+    response = c.post("/chat", data={"prompt": "Hello", "personality": "Rick"})
+    assert response.status_code == 503
+    assert "could not complete this request" in response.json()["detail"]
+
+
+def test_get_adk_event_error_ignores_bool_and_whitespace():
+    from src.main import _get_adk_event_error
+
+    ev_bool = MagicMock(error_code=True, error_message="   ")
+    assert _get_adk_event_error(ev_bool) is None
+
+    ev_zero = MagicMock(error_code=0, error_message=None)
+    assert _get_adk_event_error(ev_zero) is None
+
+    ev_msg_only = MagicMock(error_code=None, error_message="Upstream failure")
+    assert _get_adk_event_error(ev_msg_only) == (None, "Upstream failure")
