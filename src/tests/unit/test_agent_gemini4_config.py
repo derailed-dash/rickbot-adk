@@ -37,7 +37,7 @@ def test_create_agent_uses_interactions_api_and_thinking_without_temperature():
     assert created.generate_content_config is not None
     assert created.generate_content_config.temperature is None
     assert created.generate_content_config.thinking_config is not None
-    assert created.generate_content_config.thinking_config.thinking_level == types.ThinkingLevel.MEDIUM
+    assert created.generate_content_config.thinking_config.thinking_level == types.ThinkingLevel.LOW
 
 
 def test_create_agent_honours_per_persona_model_override():
