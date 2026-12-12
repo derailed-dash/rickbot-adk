@@ -23,7 +23,7 @@ services:
       - BACKEND_ALLOW_MOCK_AUTH=true # Enable mock auth for local docker dev
     volumes:
       - ./src:/app/src
-      - ${HOME}/.config/gcloud:/app/.config/gcloud
+      - ${HOME}/.config/gcloud:/app/.config/gcloud:ro
     restart: unless-stopped
 
   frontend:
@@ -46,38 +46,11 @@ services:
     depends_on:
       - backend
 
-  streamlit_fe:
-    container_name: rickbot-streamlit-ui
-    build:
-      context: .
-      dockerfile: Dockerfile.streamlit
-    ports:
-      - "8501:8080"
-    env_file:
-      - .env
-    environment:
-      - GOOGLE_CLOUD_PROJECT=${GOOGLE_CLOUD_PROJECT}
-      - GOOGLE_CLOUD_REGION=${GOOGLE_CLOUD_REGION}
-      - LOG_LEVEL=${LOG_LEVEL}
-      - APP_NAME=${APP_NAME}
-      - AGENT_NAME=${AGENT_NAME}
-      - GOOGLE_GENAI_USE_VERTEXAI=${GOOGLE_GENAI_USE_VERTEXAI}
-      - MODEL=${MODEL}
-      - AUTH_REQUIRED=${AUTH_REQUIRED}
-      - RATE_LIMIT=${RATE_LIMIT}
-      - GOOGLE_APPLICATION_CREDENTIALS=/app/.config/gcloud/application_default_credentials.json
-      - COMMIT_SHA=${COMMIT_SHA:-}
-      - MOCK_AUTH_USER=mock@example.com
-    volumes:
-      - ./src:/app/src
-      - ${HOME}/.config/gcloud:/app/.config/gcloud
-    restart: unless-stopped
-
   adk:
     container_name: rickbot-adk-web
     build:
       context: .
-      dockerfile: Dockerfile.streamlit
+      dockerfile: Dockerfile.api
     ports:
       - "8081:8080"
     environment:
@@ -86,7 +59,7 @@ services:
       - GOOGLE_APPLICATION_CREDENTIALS=/app/.config/gcloud/application_default_credentials.json
     volumes:
       - ./src:/app/src
-      - ${HOME}/.config/gcloud:/app/.config/gcloud
+      - ${HOME}/.config/gcloud:/app/.config/gcloud:ro
     command: adk web --host 0.0.0.0 --port 8080 src
 
   unified:
@@ -118,5 +91,5 @@ services:
       - NEXT_PUBLIC_ALLOW_MOCK_AUTH=true
       - MOCK_AUTH_USER=mock@example.com
     volumes:
-      - ${HOME}/.config/gcloud:/app/.config/gcloud
+      - ${HOME}/.config/gcloud:/app/.config/gcloud:ro
     restart: unless-stopped
