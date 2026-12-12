@@ -252,7 +252,7 @@ async def search_dazbo_portfolio(query: str) -> str:
         tags = _format_tags(b.get("tags"))
         if query_lower in title.lower() or query_lower in tags.lower() or query_lower in summary.lower():
             seen_keys.add(("blog", str(b.get("id") or "")))
-            results.append(_format_blog(b))
+            results.append(_format_blog(b, use_ai_summary=not bool(summary.strip())))
         elif ai_summary and query_lower in ai_summary.lower():
             seen_keys.add(("blog", str(b.get("id") or "")))
             results.append(_format_blog(b, use_ai_summary=True))
@@ -266,6 +266,7 @@ async def search_dazbo_portfolio(query: str) -> str:
 
     # Supplement with token-overlap scoring when no exact hits exist, or when a multi-token
     # query returned fewer than _MAX_SEARCH_RESULTS exact hits.
+    matched_count = len(results)
     tokens = _tokenize_query(query_lower)
     if tokens and (not results or (len(tokens) > 1 and len(results) < _MAX_SEARCH_RESULTS)):
         scored: list[tuple[int, str, str]] = []
@@ -294,7 +295,7 @@ async def search_dazbo_portfolio(query: str) -> str:
                     (
                         score,
                         str(b.get("title") or "").lower(),
-                        _format_blog(b, use_ai_summary=not bool(b.get("summary"))),
+                        _format_blog(b, use_ai_summary=not bool(str(b.get("summary") or "").strip())),
                     )
                 )
         for v in videos:
@@ -304,6 +305,7 @@ async def search_dazbo_portfolio(query: str) -> str:
             if score > 0:
                 scored.append((score, str(v.get("title") or "").lower(), _format_video(v)))
         scored.sort(key=lambda item: (-item[0], item[1]))
+        matched_count = len(results) + len(scored)
         remaining = _MAX_SEARCH_RESULTS - len(results)
         results.extend(item[2] for item in scored[:remaining])
 
@@ -315,7 +317,6 @@ async def search_dazbo_portfolio(query: str) -> str:
     if not results:
         return f"NOT_FOUND: No projects, blogs, or videos matched '{query}'. ({counts_summary}.)"
 
-    matched_count = len(results)
     truncated_notice = ""
     if matched_count > _MAX_SEARCH_RESULTS:
         results = results[:_MAX_SEARCH_RESULTS]
