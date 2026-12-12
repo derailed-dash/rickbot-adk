@@ -27,6 +27,11 @@ _FIRESTORE_TIMEOUT_SECONDS = 10.0
 _MAX_SEARCH_RESULTS = 25
 _MAX_DOCUMENT_CHARS = 12_000
 _ALLOWED_COLLECTIONS = frozenset({"projects", "blogs", "videos", "content"})
+_COLLECTION_PROJECTION: dict[str, tuple[str, ...]] = {
+    "projects": ("title", "description", "tags", "repo_url", "demo_url", "is_private"),
+    "blogs": ("title", "summary", "ai_summary", "tags", "url", "is_private"),
+    "videos": ("title", "description", "video_url", "publish_date", "is_private"),
+}
 
 _STOP_WORDS = frozenset(
     {
@@ -108,9 +113,12 @@ def _get_portfolio_client() -> firestore.AsyncClient:
 
 
 async def _fetch_collection(db: firestore.AsyncClient, collection_name: str) -> list[dict[str, Any]]:
-    """Stream all public documents from a Firestore collection into plain dicts with `id`."""
+    """Stream public metadata/summary fields from a Firestore collection into plain dicts with `id`."""
     items: list[dict[str, Any]] = []
-    async for snap in db.collection(collection_name).stream():
+    collection_ref = db.collection(collection_name)
+    fields = _COLLECTION_PROJECTION.get(collection_name)
+    query = collection_ref.select(fields) if fields else collection_ref
+    async for snap in query.stream():
         data = snap.to_dict() or {}
         if bool(data.get("is_private")):
             continue
@@ -197,9 +205,14 @@ def _tokenize_query(query_lower: str) -> list[str]:
 
 
 def _score_tokens(tokens: list[str], fields: list[str]) -> int:
-    """Count distinct query tokens matched across the item's text fields."""
+    """Count distinct query tokens matched across the item's text fields.
+
+    Short tokens (<= 3 chars, e.g. 'ai', 'go', 'adk') require whole-word matches
+    to avoid false positives like 'ai' matching 'container' or 'detail'.
+    """
     combined = " ".join(f.lower() for f in fields if f)
-    return sum(1 for token in tokens if token in combined)
+    words = set(re.findall(r"[a-z0-9]+", combined))
+    return sum(1 for token in tokens if (token in words if len(token) <= 3 else token in combined))
 
 
 async def search_dazbo_portfolio(query: str) -> str:
@@ -221,6 +234,7 @@ async def search_dazbo_portfolio(query: str) -> str:
         return "PORTFOLIO_UNAVAILABLE: Could not access Dazbo's portfolio database. Fall back to SearchAgent if needed."
 
     results: list[str] = []
+    seen_keys: set[tuple[str, str]] = set()
     query_lower = query.lower().strip()
 
     for p in projects:
@@ -228,6 +242,7 @@ async def search_dazbo_portfolio(query: str) -> str:
         desc = str(p.get("description") or "")
         tags = _format_tags(p.get("tags"))
         if query_lower in title.lower() or query_lower in tags.lower() or query_lower in desc.lower():
+            seen_keys.add(("project", str(p.get("id") or "")))
             results.append(_format_project(p))
 
     for b in blogs:
@@ -236,51 +251,61 @@ async def search_dazbo_portfolio(query: str) -> str:
         ai_summary = str(b.get("ai_summary") or "")
         tags = _format_tags(b.get("tags"))
         if query_lower in title.lower() or query_lower in tags.lower() or query_lower in summary.lower():
+            seen_keys.add(("blog", str(b.get("id") or "")))
             results.append(_format_blog(b))
         elif ai_summary and query_lower in ai_summary.lower():
+            seen_keys.add(("blog", str(b.get("id") or "")))
             results.append(_format_blog(b, use_ai_summary=True))
 
     for v in videos:
         title = str(v.get("title") or "")
         desc = str(v.get("description") or "")
         if query_lower in title.lower() or query_lower in desc.lower():
+            seen_keys.add(("video", str(v.get("id") or "")))
             results.append(_format_video(v))
 
-    # Multi-word fallback: score distinct token hits when exact phrase yields no matches.
-    if not results:
-        tokens = _tokenize_query(query_lower)
-        if tokens:
-            scored: list[tuple[int, str, str]] = []
-            for p in projects:
-                score = _score_tokens(
-                    tokens, [str(p.get("title") or ""), _format_tags(p.get("tags")), str(p.get("description") or "")]
-                )
-                if score > 0:
-                    scored.append((score, str(p.get("title") or "").lower(), _format_project(p)))
-            for b in blogs:
-                score = _score_tokens(
-                    tokens,
-                    [
-                        str(b.get("title") or ""),
-                        _format_tags(b.get("tags")),
-                        str(b.get("summary") or ""),
-                        str(b.get("ai_summary") or ""),
-                    ],
-                )
-                if score > 0:
-                    scored.append(
-                        (
-                            score,
-                            str(b.get("title") or "").lower(),
-                            _format_blog(b, use_ai_summary=not bool(b.get("summary"))),
-                        )
+    # Supplement with token-overlap scoring when no exact hits exist, or when a multi-token
+    # query returned fewer than _MAX_SEARCH_RESULTS exact hits.
+    tokens = _tokenize_query(query_lower)
+    if tokens and (not results or (len(tokens) > 1 and len(results) < _MAX_SEARCH_RESULTS)):
+        scored: list[tuple[int, str, str]] = []
+        for p in projects:
+            if ("project", str(p.get("id") or "")) in seen_keys:
+                continue
+            score = _score_tokens(
+                tokens, [str(p.get("title") or ""), _format_tags(p.get("tags")), str(p.get("description") or "")]
+            )
+            if score > 0:
+                scored.append((score, str(p.get("title") or "").lower(), _format_project(p)))
+        for b in blogs:
+            if ("blog", str(b.get("id") or "")) in seen_keys:
+                continue
+            score = _score_tokens(
+                tokens,
+                [
+                    str(b.get("title") or ""),
+                    _format_tags(b.get("tags")),
+                    str(b.get("summary") or ""),
+                    str(b.get("ai_summary") or ""),
+                ],
+            )
+            if score > 0:
+                scored.append(
+                    (
+                        score,
+                        str(b.get("title") or "").lower(),
+                        _format_blog(b, use_ai_summary=not bool(b.get("summary"))),
                     )
-            for v in videos:
-                score = _score_tokens(tokens, [str(v.get("title") or ""), str(v.get("description") or "")])
-                if score > 0:
-                    scored.append((score, str(v.get("title") or "").lower(), _format_video(v)))
-            scored.sort(key=lambda item: (-item[0], item[1]))
-            results = [item[2] for item in scored[:_MAX_SEARCH_RESULTS]]
+                )
+        for v in videos:
+            if ("video", str(v.get("id") or "")) in seen_keys:
+                continue
+            score = _score_tokens(tokens, [str(v.get("title") or ""), str(v.get("description") or "")])
+            if score > 0:
+                scored.append((score, str(v.get("title") or "").lower(), _format_video(v)))
+        scored.sort(key=lambda item: (-item[0], item[1]))
+        remaining = _MAX_SEARCH_RESULTS - len(results)
+        results.extend(item[2] for item in scored[:remaining])
 
     total_count = len(projects) + len(blogs) + len(videos)
     counts_summary = (

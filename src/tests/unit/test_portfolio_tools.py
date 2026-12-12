@@ -25,10 +25,20 @@ class _FakeSnap:
 class _FakeCollection:
     def __init__(self, docs: dict[str, dict[str, Any]]) -> None:
         self._docs = docs
+        self._selected: tuple[str, ...] | None = None
+
+    def select(self, fields: tuple[str, ...]) -> _FakeCollection:
+        projected = _FakeCollection(self._docs)
+        projected._selected = fields
+        return projected
 
     async def stream(self):
         for doc_id, data in self._docs.items():
-            yield _FakeSnap(doc_id, data)
+            if self._selected is not None:
+                projected_data = {k: v for k, v in data.items() if k in self._selected}
+                yield _FakeSnap(doc_id, projected_data)
+            else:
+                yield _FakeSnap(doc_id, data)
 
     def document(self, doc_id: str) -> Any:
         doc_ref = MagicMock()
@@ -189,6 +199,41 @@ async def test_portfolio_tools_degrade_gracefully_on_firestore_errors() -> None:
 async def test_portfolio_tools_reject_dot_and_dunder_doc_ids() -> None:
     assert (await portfolio_tools.get_dazbo_portfolio_item("blogs", ".")).startswith("INVALID_DOC_ID:")
     assert (await portfolio_tools.get_dazbo_portfolio_item("blogs", "__reserved__")).startswith("INVALID_DOC_ID:")
+
+
+@pytest.mark.asyncio
+async def test_short_tokens_match_whole_words_and_multiword_supplements_exact_hits() -> None:
+    fake_db = _FakeAsyncClient(
+        {
+            "projects": {
+                "p-exact": {
+                    "title": "Gemini Cloud Run Starter",
+                    "description": "Verbatim phrase match",
+                    "tags": ["gemini"],
+                },
+                "p-token": {
+                    "title": "Building Gemini Agents on Cloud Run",
+                    "description": "Token overlap match",
+                    "tags": ["agents"],
+                },
+                "p-container": {
+                    "title": "Container Detail Maintenance",
+                    "description": "Should not match short token AI",
+                    "tags": ["docker"],
+                },
+            },
+            "blogs": {},
+            "videos": {},
+        }
+    )
+
+    with patch("rickbot_agent.portfolio_tools._get_portfolio_client", return_value=fake_db):
+        multi = await portfolio_tools.search_dazbo_portfolio("gemini cloud run")
+        short_score = portfolio_tools._score_tokens(["ai", "go"], ["container detail google good"])
+
+    assert "Gemini Cloud Run Starter" in multi
+    assert "Building Gemini Agents on Cloud Run" in multi
+    assert short_score == 0
 
 
 def test_create_agent_wires_direct_portfolio_tools_without_rag_subagent() -> None:

@@ -67,7 +67,7 @@ def _judge_criterion(client: genai.Client, prompt: str, response: str, criterion
 @pytest.mark.parametrize("case", _load_cases(), ids=lambda c: c["id"])
 async def test_persona_eval_case(case: dict[str, Any]) -> None:
     """Execute a live persona turn and judge every binary criterion."""
-    use_vertex = os.getenv("GOOGLE_GENAI_USE_VERTEXAI", "False").lower() == "true"
+    use_vertex = os.getenv("GOOGLE_GENAI_USE_VERTEXAI", "True").lower() == "true"
     api_key = os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY")
     if not use_vertex and not api_key:
         pytest.skip("Set GOOGLE_GENAI_USE_VERTEXAI=True (ADC) or GEMINI_API_KEY for live evals")

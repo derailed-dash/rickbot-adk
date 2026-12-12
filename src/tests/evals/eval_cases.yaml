@@ -1,5 +1,5 @@
 # Curated persona & tool-routing evaluation cases for Rickbot-ADK.
-# Run live evals with: make eval (requires GEMINI_API_KEY and GOOGLE_CLOUD_PROJECT).
+# Run live evals with: make eval (uses Gemini Platform ADC + GOOGLE_CLOUD_PROJECT, or GEMINI_API_KEY).
 
 cases:
   - id: rick_voice_basic
