@@ -135,8 +135,8 @@ def create_agent(personality: Personality) -> Agent:
                and counting items (projects, blogs, videos). For broad or "what have you written" queries,
                answer directly from these summaries without extra deep-read calls.
             2. `get_dazbo_portfolio_item(collection, doc_id)`: Call ONLY when the user explicitly asks
-               for deep details of a specific item (`projects`, `blogs`, `videos`, or `content` with
-               `doc_id="about"` for bio).
+               for deep details of a specific `projects`/`blogs`/`videos` item, or with `collection="content"`
+               and `doc_id="about"` for Dazbo's bio (since `content` is not indexed by `search_dazbo_portfolio`).
             3. `SearchAgent`: External Google Search fallback — use ONLY if the portfolio returns
                `NOT_FOUND` or `PORTFOLIO_UNAVAILABLE`, or for current external news.
 
