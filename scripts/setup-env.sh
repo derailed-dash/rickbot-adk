@@ -80,16 +80,13 @@ _hydrate_local_env_files() {
     local secret_project="$GOOGLE_CLOUD_STAGING_PROJECT"
     echo -e "Fetching dev secrets from Secret Manager (${BOLD}${secret_project}${RESET})..."
 
-    local gemini_api_key nextauth_secret google_client_secret github_client_secret
-    gemini_api_key=$(gcloud secrets versions access latest --secret=gemini-api-key --project="$secret_project" --quiet) || return 1
+    local nextauth_secret google_client_secret github_client_secret
     nextauth_secret=$(gcloud secrets versions access latest --secret=nextauth-secret --project="$secret_project" --quiet) || return 1
     google_client_secret=$(gcloud secrets versions access latest --secret=google-client-secret --project="$secret_project" --quiet) || return 1
     github_client_secret=$(gcloud secrets versions access latest --secret=github-client-secret --project="$secret_project" --quiet) || return 1
 
     local google_client_id="147304899500-vcr92142ugd0d4a972ug0ekstvsiq4ad.apps.googleusercontent.com"
     local github_client_id="Ov23liUAcX13ozSa0T0N"
-    local escaped_gemini_api_key
-    printf -v escaped_gemini_api_key '%q' "$gemini_api_key"
 
     (
         umask 077
@@ -112,14 +109,14 @@ export APP_NAME="rickbot_react"
 export AUTH_REQUIRED="False"
 export RATE_LIMIT="60"
 
-# Rickbot Agent - Gemini File Search RAG requires GOOGLE_GENAI_USE_VERTEXAI=False
+# Rickbot Agent - Uses Gemini Platform via Application Default Credentials (ADC)
 export AGENT_NAME="rickbot_agent"
-export GOOGLE_GENAI_USE_VERTEXAI="False"
+export GOOGLE_GENAI_USE_VERTEXAI="True"
 export GOOGLE_CLOUD_LOCATION="global"
+export PORTFOLIO_PROJECT_ID="dazbo-portfolio"
 export MODEL="gemini-4-hydrogen"
 
-# Auth & Secrets (hydrated from GCP Secret Manager)
-export GEMINI_API_KEY=${escaped_gemini_api_key}
+# Auth & OAuth client IDs (OAuth secrets live in src/nextjs_fe/.env.local)
 export GOOGLE_CLIENT_ID="${google_client_id}"
 export GITHUB_CLIENT_ID="${github_client_id}"
 export ALLOW_MOCK_AUTH="true"

@@ -53,5 +53,5 @@
   prompt_question: "Talk to me. I'm listening."
   temperature: 1.0
   model: "gemini-4-neon"
-  file_search_store_name: "rickbot-dazbo-ref"
-  file_search_description: "Google Cloud (GCP), enterprise cloud architecture, architecture, cloud migration, agentic AI, Gemini, ADK."
+  portfolio_firestore_enabled: true
+  file_search_description: "Dazbo's portfolio (projects, blogs, videos, bio), Google Cloud (GCP), enterprise cloud architecture, cloud migration, agentic AI, Gemini, ADK."

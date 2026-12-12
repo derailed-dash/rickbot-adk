@@ -26,4 +26,16 @@ describe('Thinking', () => {
     render(<Thinking action="Responding..." activeTool={null} />)
     expect(screen.getByText('Responding')).toBeInTheDocument()
   })
+
+  it('renders friendly labels for direct Dazbo portfolio tools', () => {
+    const { rerender } = render(
+      <Thinking action="Using tool..." activeTool={{ name: 'search_dazbo_portfolio', status: 'running' }} />
+    )
+    expect(screen.getByText(/Searching Dazbo's Portfolio/)).toBeInTheDocument()
+
+    rerender(
+      <Thinking action="Using tool..." activeTool={{ name: 'get_dazbo_portfolio_item', status: 'completed' }} />
+    )
+    expect(screen.getByText(/Reading Portfolio Document \(Done\)/)).toBeInTheDocument()
+  })
 })

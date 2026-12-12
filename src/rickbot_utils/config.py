@@ -27,6 +27,7 @@ class Config:
     model: str
     genai_use_vertexai: bool
     artifact_bucket: str
+    portfolio_project_id: str
 
 
 @cache
@@ -42,6 +43,7 @@ def get_config() -> Config:
     model = os.environ.setdefault("MODEL", "gemini-4-hydrogen")
     genai_use_vertexai = os.environ.setdefault("GOOGLE_GENAI_USE_VERTEXAI", "True").lower() == "true"
     artifact_bucket = os.environ.setdefault("ARTIFACT_BUCKET", "")
+    portfolio_project_id = os.environ.setdefault("PORTFOLIO_PROJECT_ID", "dazbo-portfolio")
 
     logger.debug("agent_name set to %s", agent_name)
     logger.debug("project_id set to %s", project_id)
@@ -49,6 +51,7 @@ def get_config() -> Config:
     logger.debug("model set to %s", model)
     logger.debug("genai_use_vertexai set to %s", genai_use_vertexai)
     logger.debug("artifact_bucket set to %s", artifact_bucket or "Not set")
+    logger.debug("portfolio_project_id set to %s", portfolio_project_id)
 
     return Config(
         agent_name=agent_name,
@@ -57,6 +60,7 @@ def get_config() -> Config:
         model=model,
         genai_use_vertexai=genai_use_vertexai,
         artifact_bucket=artifact_bucket,
+        portfolio_project_id=portfolio_project_id,
     )
 
 

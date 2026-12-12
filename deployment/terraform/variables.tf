@@ -64,9 +64,15 @@ variable "agent_name" {
 }
 
 variable "google_genai_use_vertexai" {
-  description = "Whether to use Vertex AI for auth, rather than API Key"
+  description = "Whether to use Gemini Platform (ADC) rather than an AI Studio API key"
   type        = bool
-  default     = false
+  default     = true
+}
+
+variable "portfolio_project_id" {
+  description = "GCP Project ID hosting Dazbo's read-only Firestore portfolio database"
+  type        = string
+  default     = "dazbo-portfolio"
 }
 
 variable "model" {

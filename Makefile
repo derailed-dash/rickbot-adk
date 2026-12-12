@@ -100,7 +100,7 @@ rubric:
 	@test -f "$(RUBRIC_SCRIPT)" || (echo "Error: Rubric script not found at $(RUBRIC_SCRIPT). Override with RUBRIC_SCRIPT=/path/to/eval_rubric.py" && exit 1)
 	uv run "$(RUBRIC_SCRIPT)" --spec docs/RUBRIC.md --json
 
-# Live agent evaluations (requires GEMINI_API_KEY)
+# Live agent evaluations (uses Gemini Platform ADC or GEMINI_API_KEY)
 eval:
 	GOOGLE_CLOUD_PROJECT=rickbot-adk-dev uv run --no-sync pytest -m eval src/tests/evals
 

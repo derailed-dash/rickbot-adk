@@ -13,7 +13,8 @@ service_name               = "rickbot-adk"
 app_name                   = "rickbot_react"
 agent_name                 = "rickbot_agent"
 model                      = "gemini-4-hydrogen"
-google_genai_use_vertexai  = false
+google_genai_use_vertexai  = true
+portfolio_project_id       = "dazbo-portfolio"
 
 staging_min_instances      = 0
 staging_max_instances      = 1

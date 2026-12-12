@@ -67,9 +67,10 @@ def _judge_criterion(client: genai.Client, prompt: str, response: str, criterion
 @pytest.mark.parametrize("case", _load_cases(), ids=lambda c: c["id"])
 async def test_persona_eval_case(case: dict[str, Any]) -> None:
     """Execute a live persona turn and judge every binary criterion."""
+    use_vertex = os.getenv("GOOGLE_GENAI_USE_VERTEXAI", "True").lower() == "true"
     api_key = os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY")
-    if not api_key:
-        pytest.skip("GEMINI_API_KEY / GOOGLE_API_KEY not set for live evals")
+    if not use_vertex and not api_key:
+        pytest.skip("Set GOOGLE_GENAI_USE_VERTEXAI=True (ADC) or GEMINI_API_KEY for live evals")
 
     agent = get_agent(case["personality"])
     session_service = InMemorySessionService()
@@ -100,7 +101,14 @@ async def test_persona_eval_case(case: dict[str, Any]) -> None:
             f"Eval {case['id']}: expected tool '{expected_tool}', observed {sorted(called_tools)}"
         )
 
-    judge_client = genai.Client(vertexai=False, api_key=api_key)
+    if use_vertex:
+        judge_client = genai.Client(
+            vertexai=True,
+            project=os.getenv("GOOGLE_CLOUD_PROJECT"),
+            location=os.getenv("GOOGLE_CLOUD_LOCATION", "global"),
+        )
+    else:
+        judge_client = genai.Client(vertexai=False, api_key=api_key)
     for criterion in case.get("criteria", []):
         passed, reason = _judge_criterion(judge_client, case["prompt"], final_text, criterion)
         assert passed, (

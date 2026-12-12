@@ -26,10 +26,10 @@ steps:
       - '--min-instances=$_MIN_INSTANCES'
       - '--max-instances=$_MAX_INSTANCES'
       - '--cpu-boost'
-      - '--set-env-vars=GOOGLE_CLOUD_PROJECT=$_STAGING_PROJECT_ID,GOOGLE_CLOUD_REGION=$_REGION,LOG_LEVEL=$_LOG_LEVEL,APP_NAME=$_APP_NAME,AGENT_NAME=$_AGENT_NAME,GOOGLE_GENAI_USE_VERTEXAI=$_GOOGLE_GENAI_USE_VERTEXAI,MODEL=$_MODEL,AUTH_REQUIRED=$_AUTH_REQUIRED,RATE_LIMIT=$_RATE_LIMIT,GOOGLE_CLOUD_LOCATION=$_GOOGLE_CLOUD_LOCATION,GOOGLE_CLIENT_ID=$_GOOGLE_CLIENT_ID,GITHUB_CLIENT_ID=$_GITHUB_CLIENT_ID,NEXTAUTH_URL=$_NEXTAUTH_URL'
+      - '--set-env-vars=GOOGLE_CLOUD_PROJECT=$_STAGING_PROJECT_ID,GOOGLE_CLOUD_REGION=$_REGION,LOG_LEVEL=$_LOG_LEVEL,APP_NAME=$_APP_NAME,AGENT_NAME=$_AGENT_NAME,GOOGLE_GENAI_USE_VERTEXAI=$_GOOGLE_GENAI_USE_VERTEXAI,PORTFOLIO_PROJECT_ID=$_PORTFOLIO_PROJECT_ID,MODEL=$_MODEL,AUTH_REQUIRED=$_AUTH_REQUIRED,RATE_LIMIT=$_RATE_LIMIT,GOOGLE_CLOUD_LOCATION=$_GOOGLE_CLOUD_LOCATION,GOOGLE_CLIENT_ID=$_GOOGLE_CLIENT_ID,GITHUB_CLIENT_ID=$_GITHUB_CLIENT_ID,NEXTAUTH_URL=$_NEXTAUTH_URL'
       - '--service-account=$_SERVICE_NAME-app-sa@$_STAGING_PROJECT_ID.iam.gserviceaccount.com'
       - '--allow-unauthenticated' # Allow unauthenticated invocations - we secure with OAuth
-      - '--set-secrets=GOOGLE_API_KEY=gemini-api-key:latest,NEXTAUTH_SECRET=nextauth-secret:latest,GOOGLE_CLIENT_SECRET=google-client-secret:latest,GITHUB_CLIENT_SECRET=github-client-secret:latest'
+      - '--set-secrets=NEXTAUTH_SECRET=nextauth-secret:latest,GOOGLE_CLIENT_SECRET=google-client-secret:latest,GITHUB_CLIENT_SECRET=github-client-secret:latest'
 
   # Trigger Prod Deployment
   - name: gcr.io/cloud-builders/gcloud
@@ -70,7 +70,8 @@ substitutions:
   _APP_NAME: rickbot_react
   _AGENT_NAME: rickbot_agent
   _LOG_LEVEL: DEBUG
-  _GOOGLE_GENAI_USE_VERTEXAI: "False"
+  _GOOGLE_GENAI_USE_VERTEXAI: "True"
+  _PORTFOLIO_PROJECT_ID: "dazbo-portfolio"
   _MODEL: "gemini-4-hydrogen"
   _AUTH_REQUIRED: "False"
   _RATE_LIMIT: "60"
