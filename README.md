@@ -56,7 +56,7 @@ To get the application running on your local machine, follow these three steps:
     cd src/nextjs_fe && npm install && npm run dev
     ```
 
-For advanced local setup (Docker, Streamlit, etc.), refer to the **[Container & Local Dev Guide](docs/containers.md)**.
+For advanced local setup (Docker, ADK playground, etc.), refer to the **[Container & Local Dev Guide](docs/containers.md)**.
 
 ## Associated Articles
 
@@ -119,11 +119,9 @@ direnv allow
 | ----------------------------- | ------------------------------------------------------------------------------------- |
 | `source scripts/setup-env.sh` | Setup Google Cloud project and auth with Dev/Staging. Parameter options:<br> `[--noauth] [-t\|--target-env <DEV\|PROD>]` |
 | `make install`                | Install all required dependencies using `uv` |
-| `make playground`             | Launch ADK UI for testing agent locally and remotely. This runs `uv run adk web src` |
+| `make adk-playground`         | Launch ADK UI for testing agent locally and remotely. This runs `uv run adk web --port 8501 src` |
 | `make api`                    | Launch the FastAPI backend:<br>`uv run fastapi dev src/main.py`|
-| `make streamlit`              | Run Streamlit FE:<br>`MOCK_AUTH_USER="mock.user@example.com" uv run streamlit run src/streamlit_fe/app.py`|
 | `make docker-adk`             | Launch ADK UI in Docker |
-| `make docker-streamlit`       | Run Streamlit FE in Docker |
 | `make docker-frontend`        | Launch React Frontend in Docker |
 | `make docker-backend`         | Launch API and Backend in Docker |
 | `make docker-front-and-back`  | Launch all services (frontend + backend) in Docker |
@@ -168,8 +166,8 @@ With ADK Web GUI:
 # Last param is the location of the agents
 uv run adk web src
 
-# Or we can use the Agent Starter Git make aliases
-make install && make playground
+# Or use the Makefile target
+make install && make adk-playground
 ```
 
 ### Running the Full Stack
@@ -182,7 +180,7 @@ The new React-based UI (Next.js) is located in `src/nextjs_fe`. It connects to t
 
 #### Prerequisites
 
-- Node.js (v18 or later)
+- Node.js (v20 or later)
 - Python backend running (`make api`)
 
 #### Accessing the UI
