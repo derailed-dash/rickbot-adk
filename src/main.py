@@ -45,6 +45,7 @@ from rickbot_agent.personality import get_personalities
 from rickbot_agent.services import get_artifact_service, get_session_service, get_required_role, get_user_role
 
 # ADK imports MUST happen after agent patch
+from google.adk.agents.run_config import RunConfig, StreamingMode
 from google.adk.runners import Runner
 from google.genai.types import Content, Part
 
@@ -440,11 +441,13 @@ async def chat_stream(
 
             async def push_events():
                 try:
+                    run_config = RunConfig(streaming_mode=StreamingMode.SSE)
                     async with asyncio.timeout(CHAT_STREAM_TIMEOUT_SECONDS):
                         async for event in runner.run_async(
                             user_id=user_id,
                             session_id=current_session_id,
                             new_message=new_message,
+                            run_config=run_config,
                         ):
                             await queue.put(event)
                     await queue.put(None)  # Signal completion
@@ -464,6 +467,7 @@ async def chat_stream(
             event_task = asyncio.create_task(push_events())
             heartbeat_task = asyncio.create_task(heartbeat())
 
+            yielded_partial = False
             try:
                 while True:
                     item = await queue.get()
@@ -486,30 +490,39 @@ async def chat_stream(
                     if hasattr(event, "finish_reason") and event.finish_reason:
                         logger.debug(f"Event finish reason: {event.finish_reason}")
 
-                    # Check for tool calls
+                    # Check for tool calls (reset partial state for the next model turn)
                     if function_calls := event.get_function_calls():
+                        yielded_partial = False
                         for fc in function_calls:
                             logger.debug(f"Tool Call: {fc.name} Args: {fc.args}")
                             yield f"data: {json.dumps({'tool_call': {'name': fc.name, 'args': fc.args}})}\n\n"
 
                     # Check for tool responses
                     if function_responses := event.get_function_responses():
+                        yielded_partial = False
                         for fr in function_responses:
                             logger.debug(f"Tool Response: {fr.name}")
                             yield f"data: {json.dumps({'tool_response': {'name': fr.name}})}\n\n"
 
                     # Check for agent transfers
                     if event.actions and event.actions.transfer_to_agent:
+                        yielded_partial = False
                         logger.debug(f"Agent Transfer: {event.actions.transfer_to_agent}")
                         yield f"data: {json.dumps({'agent_transfer': event.actions.transfer_to_agent})}\n\n"
 
-                    # For model responses, we want to stream the chunks (filtering thought blocks)
+                    # Stream model response chunks (filtering thought blocks and deduplicating
+                    # the final aggregated non-partial ADK event when partials were already streamed)
+                    is_partial = getattr(event, "partial", None) is True
                     if event.content and event.content.parts:
                         for part in event.content.parts:
                             if getattr(part, "thought", False) is True:
                                 continue
                             if part.text:
-                                yield f"data: {json.dumps({'chunk': part.text})}\n\n"
+                                if is_partial:
+                                    yielded_partial = True
+                                    yield f"data: {json.dumps({'chunk': part.text})}\n\n"
+                                elif not yielded_partial:
+                                    yield f"data: {json.dumps({'chunk': part.text})}\n\n"
                             elif not (part.function_call or part.function_response):
                                 logger.debug("Received part with no text data.")
                     else:

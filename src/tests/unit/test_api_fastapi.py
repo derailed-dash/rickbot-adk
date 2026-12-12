@@ -222,3 +222,46 @@ def test_chat_stream_tool_events(client):
     # Verify chunk
     chunks = [e["chunk"] for e in events if "chunk" in e]
     assert "I found something." in chunks
+
+
+def test_chat_stream_enables_sse_and_deduplicates_partial_chunks(client):
+    import json
+
+    from google.adk.agents.run_config import StreamingMode
+
+    c, mock_runner = client
+    captured_kwargs = {}
+
+    async def mock_run_async(*args, **kwargs):
+        captured_kwargs.update(kwargs)
+
+        def _ev(parts, *, partial: bool):
+            ev = MagicMock()
+            ev.actions = None
+            ev.partial = partial
+            ev.get_function_calls.return_value = []
+            ev.get_function_responses.return_value = []
+            ev.content.parts = parts
+            return ev
+
+        thought_part = MagicMock(text="internal reasoning", thought=True)
+        yield _ev([thought_part], partial=True)
+        yield _ev([MockPart(text="Hello ")], partial=True)
+        yield _ev([MockPart(text="world!")], partial=True)
+        # ADK emits a final aggregated non-partial event after streaming partials
+        yield _ev([MockPart(text="Hello world!")], partial=False)
+
+    mock_runner.run_async = mock_run_async
+
+    response = c.post("/chat_stream", data={"prompt": "Yo", "personality": "Dazbo"})
+    assert response.status_code == 200
+    assert captured_kwargs["run_config"].streaming_mode == StreamingMode.SSE
+
+    events = [
+        json.loads(line[6:])
+        for line in response.content.decode("utf-8").strip().split("\n\n")
+        if line.startswith("data: ")
+    ]
+    chunks = [e["chunk"] for e in events if "chunk" in e]
+    assert chunks == ["Hello ", "world!"]
+    assert events[-1] == {"done": True}
