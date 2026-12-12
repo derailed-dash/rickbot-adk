@@ -38,6 +38,7 @@ services:
     env_file:
       - src/nextjs_fe/.env.local
     environment:
+      - BACKEND_INTERNAL_URL=http://backend:8080
       - NEXT_PUBLIC_API_URL=http://localhost:8080
       - NEXTAUTH_URL=http://localhost:3000
       - ALLOW_MOCK_AUTH=true
