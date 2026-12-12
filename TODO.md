@@ -81,6 +81,8 @@
 - [x] Look at options for fully removing `.env.enc` secrets.
 - [x] Recommend hygiene fixes and other enhancements based on current best practices and recent advancements.
 - [x] Make use of my dazbo portfolio firebase, as a possible replacement for the slow file search tool (and research options)
+- [ ] Review container image for modernisation opportunities and optimisation
+- [ ] Add optional "Deep Think" UI toggle / per-persona `thinking_level` override (`LOW` / `MEDIUM` / `HIGH`)
 - [ ] Review and implement persistent / TTL-bounded session storage (replace unbounded `InMemorySessionService`).
 - [ ] Add housekeeping for old user data in Firestore (non supporters)
 - [ ] Add upgrade / payment flow
