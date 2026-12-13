@@ -17,6 +17,15 @@ resource "google_artifact_registry_repository" "repo" {
   }
 
   cleanup_policies {
+    id     = "delete-old-tagged-versions"
+    action = "DELETE"
+    condition {
+      tag_state  = "TAGGED"
+      older_than = "2592000s" # 30 days
+    }
+  }
+
+  cleanup_policies {
     id     = "keep-recent-tagged-versions"
     action = "KEEP"
     most_recent_versions {
