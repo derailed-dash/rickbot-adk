@@ -1,5 +1,5 @@
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
-import Chat from '../components/Chat';
+import Chat, { markdownComponents } from '../components/Chat';
 import { useSession } from 'next-auth/react';
 import { ThemeProvider } from '@mui/material/styles';
 import theme from '../styles/theme';
@@ -389,6 +389,27 @@ describe('Chat', () => {
             const messageItem = await sendMessage(message);
             const avatarInMessage = within(messageItem!).getByRole('img');
             expect(avatarInMessage).toHaveAttribute('src', expectedAvatar);
+        });
+    });
+
+    describe('markdownComponents', () => {
+        it('renders paragraphs and external links safely', () => {
+            const Paragraph = markdownComponents.p;
+            const Anchor = markdownComponents.a;
+            render(
+                <div>
+                    <Paragraph>Hello paragraph</Paragraph>
+                    <Anchor href="https://example.com">Visit site</Anchor>
+                </div>
+            );
+
+            const paragraph = screen.getByText('Hello paragraph');
+            expect(paragraph.tagName).toBe('P');
+
+            const link = screen.getByRole('link', { name: 'Visit site' });
+            expect(link).toHaveAttribute('href', 'https://example.com');
+            expect(link).toHaveAttribute('target', '_blank');
+            expect(link).toHaveAttribute('rel', 'noopener noreferrer');
         });
     });
 });

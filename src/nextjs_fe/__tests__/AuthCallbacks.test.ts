@@ -16,7 +16,7 @@ describe('NextAuth callbacks & token hardening', () => {
         const sessionCb = authOptions.callbacks?.session;
         expect(sessionCb).toBeDefined();
 
-        const result = await sessionCb!({
+        const result = (await sessionCb!({
             session: {
                 user: { name: 'Dazbo', email: 'dazbo@example.com' },
                 expires: '2099-01-01T00:00:00.000Z',
@@ -30,12 +30,12 @@ describe('NextAuth callbacks & token hardening', () => {
             user: {} as any,
             newSession: undefined,
             trigger: 'update',
-        });
+        })) as import('next-auth').Session;
 
         expect((result as any).accessToken).toBeUndefined();
         expect((result as any).idToken).toBeUndefined();
         expect(result.provider).toBe('google');
-        expect(result.user.id).toBe('sub-123');
+        expect(result.user?.id).toBe('sub-123');
     });
 
     it('refreshGoogleToken updates tokens on success and flags RefreshTokenError when missing refreshToken', async () => {

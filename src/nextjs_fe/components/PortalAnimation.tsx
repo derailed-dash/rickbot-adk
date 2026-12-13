@@ -11,6 +11,7 @@ const PortalAnimation: React.FC<PortalAnimationProps> = ({ show }) => {
         <AnimatePresence>
             {show && (
                 <Box
+                    key="portal-overlay"
                     sx={{
                         position: 'fixed',
                         top: '50%',
