@@ -1,6 +1,6 @@
 steps:
   # Sync Python dev + lint dependencies using pre-installed uv
-  - name: "ghcr.io/astral-sh/uv:0.11.25-python3.13-bookworm-slim"
+  - name: "ghcr.io/astral-sh/uv:python3.13-bookworm-slim"
     id: install-dependencies
     waitFor: ["-"]
     entrypoint: /bin/bash
@@ -10,7 +10,7 @@ steps:
         uv sync --locked --dev --extra lint
 
   # Run Python static checks (codespell, ruff, mypy) in parallel with unit tests
-  - name: "ghcr.io/astral-sh/uv:0.11.25-python3.13-bookworm-slim"
+  - name: "ghcr.io/astral-sh/uv:python3.13-bookworm-slim"
     id: lint
     waitFor: ["install-dependencies"]
     entrypoint: /bin/bash
@@ -22,7 +22,7 @@ steps:
         uv run --no-sync mypy --no-incremental .
 
   # Run Python unit tests in parallel with lint
-  - name: "ghcr.io/astral-sh/uv:0.11.25-python3.13-bookworm-slim"
+  - name: "ghcr.io/astral-sh/uv:python3.13-bookworm-slim"
     id: unit-tests
     waitFor: ["install-dependencies"]
     entrypoint: /bin/bash
