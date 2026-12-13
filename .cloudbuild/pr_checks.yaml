@@ -1,38 +1,40 @@
 steps:
-  # Install uv and sync dev + lint dependencies
-  - name: "python:3.13-slim"
+  # Sync Python dev + lint dependencies using pre-installed uv
+  - name: "ghcr.io/astral-sh/uv:0.11.25-python3.13-bookworm-slim"
     id: install-dependencies
+    waitFor: ["-"]
     entrypoint: /bin/bash
     args:
       - "-c"
       - |
-        pip install --no-cache-dir uv && uv sync --locked --dev --extra lint
+        uv sync --locked --dev --extra lint
 
-  # Run Python static checks (codespell, ruff, mypy)
-  - name: "python:3.13-slim"
+  # Run Python static checks (codespell, ruff, mypy) in parallel with unit tests
+  - name: "ghcr.io/astral-sh/uv:0.11.25-python3.13-bookworm-slim"
     id: lint
+    waitFor: ["install-dependencies"]
     entrypoint: /bin/bash
     args:
       - "-c"
       - |
-        pip install --no-cache-dir uv
         uv run --no-sync codespell -s
         uv run --no-sync ruff check . --diff
         uv run --no-sync mypy --no-incremental .
 
-  # Run Python unit tests
-  - name: "python:3.13-slim"
+  # Run Python unit tests in parallel with lint
+  - name: "ghcr.io/astral-sh/uv:0.11.25-python3.13-bookworm-slim"
     id: unit-tests
+    waitFor: ["install-dependencies"]
     entrypoint: /bin/bash
     args:
       - "-c"
       - |
-        pip install --no-cache-dir uv
         PYTHONPATH=src GOOGLE_CLOUD_PROJECT=rickbot-adk-dev uv run --no-sync pytest src/tests/unit
 
-  # Run Next.js Jest tests and production build
+  # Run Next.js Jest tests and production build in parallel from second 0
   - name: "node:22-alpine"
     id: frontend-checks
+    waitFor: ["-"]
     entrypoint: /bin/sh
     args:
       - "-c"
