@@ -1,15 +1,25 @@
 steps:
-  # Build and push with Kaniko
-  - name: "gcr.io/kaniko-project/executor:latest"
+  # Build and push with Docker Buildx + BuildKit remote Artifact Registry cache (mode=max)
+  - name: "gcr.io/cloud-builders/docker"
     id: build-and-push
+    entrypoint: bash
     args:
-      - "--destination=$_AR_HOSTNAME/$PROJECT_ID/$_ARTIFACT_REPO_NAME/$_SERVICE_NAME:$SHORT_SHA"
-      - "--destination=$_AR_HOSTNAME/$PROJECT_ID/$_ARTIFACT_REPO_NAME/$_SERVICE_NAME:latest"
-      - "--context=."
-      - "--dockerfile=./Dockerfile.unified"
-      - "--cache=true"
-      - "--cache-ttl=48h"
-      - "--build-arg=COMMIT_SHA=$COMMIT_SHA"
+      - "-c"
+      - |
+        set -euo pipefail
+        IMAGE_BASE="${_AR_HOSTNAME}/${PROJECT_ID}/${_ARTIFACT_REPO_NAME}/${_SERVICE_NAME}"
+        docker buildx create --name cb-builder --driver docker-container --use
+        docker buildx build \
+          --builder=cb-builder \
+          --file=./Dockerfile.unified \
+          --provenance=false \
+          --build-arg="COMMIT_SHA=${COMMIT_SHA}" \
+          --cache-from="type=registry,ref=$${IMAGE_BASE}:buildcache" \
+          --cache-to="type=registry,ref=$${IMAGE_BASE}:buildcache,mode=max,oci-mediatypes=true,image-manifest=true" \
+          --tag="$${IMAGE_BASE}:${SHORT_SHA}" \
+          --tag="$${IMAGE_BASE}:latest" \
+          --push \
+          .
 
   # Deploy to Staging
   - name: "gcr.io/cloud-builders/gcloud"

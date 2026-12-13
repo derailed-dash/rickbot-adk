@@ -82,10 +82,10 @@
 - [x] Recommend hygiene fixes and other enhancements based on current best practices and recent advancements.
 - [x] Make use of my dazbo portfolio firebase, as a possible replacement for the slow file search tool (and research options)
 - [x] Review container image for modernisation opportunities and optimisation
-- [ ] Migrate Cloud Build image build from archived Kaniko to Docker BuildKit
+- [x] Migrate Cloud Build image build from archived Kaniko to Docker BuildKit
 - [ ] Add optional "Deep Think" UI toggle / per-persona `thinking_level` override (`LOW` / `MEDIUM`)
 - [ ] Review and implement persistent / TTL-bounded session storage (replace unbounded `InMemorySessionService`).
-- [ ] Add housekeeping for old user data in Firestore (non supporters)
-- [ ] Add upgrade / payment flow
 - [ ] Upgrade frontend UI stack to React 19, MUI v7, and `react-markdown` v10.
+- [ ] Add housekeeping for old user data in Firestore (non supporters)
 - [ ] Add voice / live.
+- [ ] Add upgrade / payment flow
