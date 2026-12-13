@@ -18,16 +18,14 @@ export default function PrivacyPolicy() {
             <Typography variant="h3" color="primary">
                Privacy Policy
             </Typography>
-            <Link href="/" passHref legacyBehavior>
-                <Button variant="outlined" startIcon={<ArrowBackIcon />}>
-                    Back to Chat
-                </Button>
-            </Link>
+            <Button component={Link} href="/" variant="outlined" startIcon={<ArrowBackIcon />}>
+                Back to Chat
+            </Button>
           </Box>
           
           <Divider sx={{ mb: 4 }} />
 
-          <Typography variant="body1" paragraph>
+          <Typography variant="body1" sx={{ mb: 2 }}>
             This Privacy Policy describes how Rickbot ("we," "us," or "our") collects, uses,
             and discloses your information when you use our application ("Rickbot").
           </Typography>
@@ -35,7 +33,7 @@ export default function PrivacyPolicy() {
           <Typography variant="h5" color="secondary" gutterBottom sx={{ mt: 4 }}>
             1. Information We Do Not Collect
           </Typography>
-          <Typography variant="body1" paragraph>
+          <Typography variant="body1" sx={{ mb: 2 }}>
             Rickbot is designed with your privacy in mind. We do not collect, store, or
             process any personal data, prompts, or responses from your interactions with the
             chatbot. All conversations are ephemeral and are not retained on our servers or
@@ -57,7 +55,7 @@ export default function PrivacyPolicy() {
           <Typography variant="h5" color="secondary" gutterBottom sx={{ mt: 4 }}>
             3. Third-Party Services
           </Typography>
-          <Typography variant="body1" paragraph>
+          <Typography variant="body1" sx={{ mb: 2 }}>
             Rickbot utilizes the Google Gemini API for its core functionality. Your prompts
             and attachments are sent to this API for processing. Please refer to Google's
             privacy policy for information on how they handle data.
@@ -66,7 +64,7 @@ export default function PrivacyPolicy() {
           <Typography variant="h5" color="secondary" gutterBottom sx={{ mt: 4 }}>
             4. Rate Limiting
           </Typography>
-          <Typography variant="body1" paragraph>
+          <Typography variant="body1" sx={{ mb: 2 }}>
             To ensure fair usage and prevent abuse, Rickbot implements a simple in-memory
             rate limiting mechanism. This mechanism tracks the number of requests from a
             session within a given time frame. This data is not personally identifiable and
@@ -76,7 +74,7 @@ export default function PrivacyPolicy() {
           <Typography variant="h5" color="secondary" gutterBottom sx={{ mt: 4 }}>
             5. Changes to This Privacy Policy
           </Typography>
-          <Typography variant="body1" paragraph>
+          <Typography variant="body1" sx={{ mb: 2 }}>
             We may update our Privacy Policy from time to time. We will notify you of any
             changes by posting the new Privacy Policy on this page. You are advised to
             review this Privacy Policy periodically for any changes.
@@ -85,7 +83,7 @@ export default function PrivacyPolicy() {
           <Typography variant="h5" color="secondary" gutterBottom sx={{ mt: 4 }}>
             6. Contact Us
           </Typography>
-          <Typography variant="body1" paragraph>
+          <Typography variant="body1" sx={{ mb: 2 }}>
             If you have any questions about this Privacy Policy, please contact the
             developer via the GitHub repository linked on the main page.
           </Typography>

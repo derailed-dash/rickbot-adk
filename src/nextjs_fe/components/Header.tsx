@@ -164,12 +164,14 @@ export default function Header({
                 anchor="left"
                 open={isDrawerOpen}
                 onClose={toggleDrawer(false)}
-                PaperProps={{
-                    sx: {
-                        width: 250,
-                        bgcolor: 'rgba(0,0,0,0.95)',
-                        borderRight: '1px solid rgba(57, 255, 20, 0.3)',
-                        p: 2
+                slotProps={{
+                    paper: {
+                        sx: {
+                            width: 250,
+                            bgcolor: 'rgba(0,0,0,0.95)',
+                            borderRight: '1px solid rgba(57, 255, 20, 0.3)',
+                            p: 2
+                        }
                     }
                 }}
             >

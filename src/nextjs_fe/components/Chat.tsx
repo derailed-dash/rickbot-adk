@@ -52,7 +52,7 @@ const nextMessageId = (): string => {
     return `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
 };
 
-const markdownComponents = {
+export const markdownComponents = {
     p: ({ children }: { children?: React.ReactNode }) => (
         <Typography component="p" variant="body2" sx={{ mb: 1, '&:last-child': { mb: 0 } }}>
             {children}
@@ -692,7 +692,7 @@ export default function Chat() {
                                         {msg.sender === 'user' ? 'You' : msg.personality}
                                     </Box>
                                 }
-                                secondaryTypographyProps={{ component: 'div' }}
+                                slotProps={{ secondary: { component: 'div' } }}
                                 secondary={
                                     <Box sx={{ color: 'text.primary' }}>
                                         {msg.attachments && msg.attachments.length > 0 && (
@@ -720,7 +720,7 @@ export default function Chat() {
                                         {selectedPersonality.name}
                                     </Box>
                                 }
-                                secondaryTypographyProps={{ component: 'div' }}
+                                slotProps={{ secondary: { component: 'div' } }}
                                 secondary={
                                     <Box sx={{ color: 'text.primary' }}>
                                         <Thinking action={botAction} activeTool={activeTool} />
@@ -843,13 +843,15 @@ export default function Chat() {
             <Dialog
                 open={upgradeRequired}
                 onClose={() => setUpgradeRequired(false)}
-                PaperProps={{
-                    sx: {
-                        bgcolor: '#1a1a1a',
-                        color: 'white',
-                        border: '2px solid',
-                        borderColor: 'primary.main',
-                        borderRadius: 2,
+                slotProps={{
+                    paper: {
+                        sx: {
+                            bgcolor: '#1a1a1a',
+                            color: 'white',
+                            border: '2px solid',
+                            borderColor: 'primary.main',
+                            borderRadius: 2,
+                        },
                     },
                 }}
             >

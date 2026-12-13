@@ -10,7 +10,8 @@ describe('PrivacyPolicy', () => {
 
   it('has a link back to the chat', () => {
     render(<PrivacyPolicy />)
-    const backButton = screen.getByText(/Back to Chat/i)
-    expect(backButton).toBeInTheDocument()
+    const backLink = screen.getByRole('link', { name: /Back to Chat/i })
+    expect(backLink).toBeInTheDocument()
+    expect(backLink).toHaveAttribute('href', '/')
   })
 })
