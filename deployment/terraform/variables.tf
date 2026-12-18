@@ -78,7 +78,7 @@ variable "portfolio_project_id" {
 variable "model" {
   description = "The model used by the agent"
   type        = string
-  default     = "gemini-4-hydrogen"
+  default     = "gemini-helium"
 }
 
 variable "log_level" {

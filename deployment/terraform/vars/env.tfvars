@@ -12,7 +12,7 @@ artifact_repo_name         = "rickbot-adk-gar"
 service_name               = "rickbot-adk"
 app_name                   = "rickbot_react"
 agent_name                 = "rickbot_agent"
-model                      = "gemini-4-hydrogen"
+model                      = "gemini-helium"
 google_genai_use_vertexai  = true
 portfolio_project_id       = "dazbo-portfolio"
 

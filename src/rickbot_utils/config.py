@@ -40,7 +40,7 @@ def get_config() -> Config:
     if not project_id:
         raise ValueError("GCP Project ID not set. Have you run scripts/setup-env.sh?")
     location = os.environ.setdefault("GOOGLE_CLOUD_LOCATION", "global")  # assume set as env var, but fail back to global
-    model = os.environ.setdefault("MODEL", "gemini-4-hydrogen")
+    model = os.environ.setdefault("MODEL", "gemini-helium")
     genai_use_vertexai = os.environ.setdefault("GOOGLE_GENAI_USE_VERTEXAI", "True").lower() == "true"
     artifact_bucket = os.environ.setdefault("ARTIFACT_BUCKET", "")
     portfolio_project_id = os.environ.setdefault("PORTFOLIO_PROJECT_ID", "dazbo-portfolio")
