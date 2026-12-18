@@ -52,6 +52,6 @@ jobs:
           GOOGLE_CLOUD_LOCATION: 'global'
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
-          gemini_model: 'gemini-4-hydrogen'
+          gemini_model: 'gemini-helium'
           language: 'English (UK)'
           persona: 'rick'
