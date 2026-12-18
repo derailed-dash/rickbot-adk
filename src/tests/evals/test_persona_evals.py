@@ -23,7 +23,7 @@ from google.genai import types
 from rickbot_agent.agent import get_agent
 
 EVAL_CASES_PATH = Path(__file__).parent / "eval_cases.yaml"
-JUDGE_MODEL = "gemini-4-hydrogen"
+JUDGE_MODEL = "gemini-helium"
 _JUDGE_RESPONSE_FORMAT = {
     "type": "object",
     "properties": {

@@ -29,7 +29,7 @@ substitutions:
   _LOG_LEVEL: INFO
   _GOOGLE_GENAI_USE_VERTEXAI: "True"
   _PORTFOLIO_PROJECT_ID: "dazbo-portfolio"
-  _MODEL: "gemini-4-hydrogen"
+  _MODEL: "gemini-helium"
   _AUTH_REQUIRED: "True"
   _RATE_LIMIT: "60"
   _GOOGLE_CLOUD_LOCATION: "global"

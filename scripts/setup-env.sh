@@ -114,7 +114,7 @@ export AGENT_NAME="rickbot_agent"
 export GOOGLE_GENAI_USE_VERTEXAI="True"
 export GOOGLE_CLOUD_LOCATION="global"
 export PORTFOLIO_PROJECT_ID="dazbo-portfolio"
-export MODEL="gemini-4-hydrogen"
+export MODEL="gemini-helium"
 
 # Auth & OAuth client IDs (OAuth secrets live in src/nextjs_fe/.env.local)
 export GOOGLE_CLIENT_ID="${google_client_id}"
