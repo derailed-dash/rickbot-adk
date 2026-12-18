@@ -1,4 +1,4 @@
-"""Unit tests verifying Gemini 4 Hydrogen, Interactions API, and store caching behaviour."""
+"""Unit tests verifying Gemini Helium, Interactions API, and store caching behaviour."""
 
 from unittest.mock import MagicMock, patch
 
